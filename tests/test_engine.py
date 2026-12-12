@@ -33,9 +33,9 @@ def ready(sandbox, monkeypatch):
     return sent
 
 
-def test_must_send_test_first(ready):
+def test_test_email_is_optional(ready):
     s = engine.run_batch()
-    assert s["sent"] == 0 and "test" in s["stopped"].lower()
+    assert s["stopped"] is None and s["sent"] == 20  # day-1 warm-up cap, no test needed
 
 
 def test_warmup_cap_and_headers(ready):
@@ -47,10 +47,10 @@ def test_warmup_cap_and_headers(ready):
     assert engine.run_batch()["sent"] == 0      # cap reached -> nothing more today
 
 
-def test_editing_invitation_requires_new_test(ready):
+def test_editing_invitation_does_not_require_new_test(ready):
     engine.send_test("me@example.com")
     invitation.save_invitation("Another subject", "Hi {first_name},\n\n" + "A friendly and plain invitation to our meeting. " * 4)
-    assert "test" in engine.run_batch()["stopped"].lower()
+    assert engine.run_batch()["stopped"] is None
 
 
 def test_unsubscribed_never_sent(ready):
@@ -78,13 +78,14 @@ def test_unhealthy_deliverability_stops(ready, monkeypatch):
     assert s["sent"] == 0 and "Bounce" in s["stopped"]
 
 
-def test_missing_dns_blocks(ready, monkeypatch):
+def test_missing_dns_only_warns(ready, monkeypatch):
     from monitor import dns_check
 
     engine.send_test("me@example.com")
     bad = {"domain": "example.org", "time": 9e12, "spf": {"status": "missing"}, "dkim": {"status": "ok"}, "dmarc": {"status": "ok"}}
     monkeypatch.setattr(dns_check, "cached_or_run", lambda *a, **k: bad)
-    assert "SPF" in engine.run_batch()["stopped"]
+    s = engine.run_batch()
+    assert s["stopped"] is None and s["sent"] > 0
 
 
 def test_fatal_error_aborts_and_keeps_contacts_pending(ready, monkeypatch):

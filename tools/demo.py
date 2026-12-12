@@ -47,7 +47,7 @@ bad_every = {"bad": 0}
 def fake_send(to_email, to_name, subject, html, text, unsub):
     time.sleep(random.uniform(0.15, 0.4))
     r = random.random()
-    if to_name == "Test Reader":
+    if not to_name:  # test send
         r = 1.0
     if r < 0.05:
         return brevo_client.SendResult(False, "rejected (400): recipient address looks invalid")

@@ -1,4 +1,4 @@
-"""Loads the saved invitation, merges the recipient's name, and wraps it in a clean,
+"""Loads the saved invitation and wraps it in a clean,
 compliant e-mail (plain-text twin, working unsubscribe link, postal-address footer)."""
 
 from __future__ import annotations
@@ -9,15 +9,16 @@ import json
 import re
 from pathlib import Path
 
+from agent import templates
 from agent.message import Message
 from shared import config
 
 INVITATION_PATH = Path(__file__).parent.parent / "data" / "invitation.json"
 
 DEFAULT_INVITATION = {
-    "subject": "You're invited, {first_name}",
+    "subject": "You're invited",
     "body": (
-        "Hi {first_name},\n\n"
+        "Dear Sir/Madam,\n\n"
         "We'd love for you to join us at our upcoming event. Reply to this email if you'd like more details "
         "and we'll be happy to help.\n\n"
         "Warm regards,\nThe Team"
@@ -27,7 +28,8 @@ DEFAULT_INVITATION = {
 PLACEHOLDER_RE = re.compile(r"\{\s*(name|first_name)\s*\}", re.I)
 HTML_HINT_RE = re.compile(r"<\s*(p|br|div|a|b|i|strong|em|ul|ol|li|h[1-6]|table|span)\b", re.I)
 URL_RE = re.compile(r"https?://[^\s<>\"']*[^\s<>\"'.,;:!?)]")
-TITLES = {"dr", "dr.", "mr", "mr.", "mrs", "mrs.", "ms", "ms.", "prof", "prof.", "sir", "shri", "smt"}
+# Every email is worded formally and never uses the contact's name. {name} / {first_name} become this.
+SALUTATION = "Sir/Madam"
 
 
 def load_invitation() -> dict:
@@ -36,23 +38,23 @@ def load_invitation() -> dict:
     return json.loads(INVITATION_PATH.read_text(encoding="utf-8"))
 
 
-def save_invitation(subject: str, body: str) -> None:
+def save_invitation(subject: str, body: str, template: str = "") -> None:
     INVITATION_PATH.parent.mkdir(parents=True, exist_ok=True)
-    INVITATION_PATH.write_text(json.dumps({"subject": subject.strip(), "body": body}, indent=2), encoding="utf-8")
+    data = {"subject": subject.strip(), "body": body}
+    if template:  # only stored for ready-made templates; your own message is kept alongside
+        data["template"] = template
+    INVITATION_PATH.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
 def invitation_hash(inv: dict) -> str:
     """Changes whenever the subject, body or footer details change (used for 'tested?' tracking)."""
     raw = "\n".join([inv.get("subject", ""), inv.get("body", ""), config.org_name(), config.org_address(), config.footer_reason()])
+    if inv.get("template"):
+        try:
+            raw += "\n" + inv["template"] + templates.load_template(inv["template"])
+        except ValueError:  # template file was removed: hash differs, preflight reports it
+            raw += "\nmissing:" + inv["template"]
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
-
-
-def split_name(name: str | None) -> tuple[str, str]:
-    full = " ".join((name or "").split())
-    parts = full.split()
-    while len(parts) > 1 and parts[0].lower() in TITLES:
-        parts = parts[1:]
-    return full, (parts[0] if parts else "")
 
 
 def unsubscribe_url(email: str) -> str:
@@ -87,24 +89,12 @@ def _html_to_text(s: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+\n", "\n", t)).strip()
 
 
-def _merge(text: str, full: str, first: str, escape: bool) -> str:
-    def val(v):
-        return htmllib.escape(v, quote=False) if escape else v
-
-    def repl(m):
-        key = m.group(1).lower()
-        if key == "name":
-            return val(full or "there")
-        return val(first or "there")
-
-    return PLACEHOLDER_RE.sub(repl, text)
+def _merge(text: str) -> str:
+    return PLACEHOLDER_RE.sub(SALUTATION, text)
 
 
 def build_message(email: str, name: str | None, inv: dict | None = None, preview: bool = False) -> Message:
     inv = inv or load_invitation()
-    from pipeline.email_checks import clean_name
-
-    full, first = split_name(clean_name(name))
     try:
         unsub = unsubscribe_url(email)
     except RuntimeError:
@@ -112,10 +102,12 @@ def build_message(email: str, name: str | None, inv: dict | None = None, preview
             raise
         unsub = f"{config.service_url()}/unsubscribe/PREVIEW-TOKEN"
 
-    subject = _merge(inv["subject"], full, first, escape=False).strip()
+    subject = _merge(inv["subject"]).strip()
+    if inv.get("template"):
+        return _build_from_template(inv["template"], subject, unsub)
     raw_body = inv["body"]
     body_html = raw_body if HTML_HINT_RE.search(raw_body) else _plain_to_html(raw_body)
-    body_html = _merge(body_html, full, first, escape=True)
+    body_html = _merge(body_html)
 
     org = htmllib.escape(config.org_name(), quote=False)
     addr = htmllib.escape(config.org_address(), quote=False)
@@ -133,11 +125,26 @@ def build_message(email: str, name: str | None, inv: dict | None = None, preview
         f"{body_html}{footer_html}</body></html>"
     )
     body_text = _html_to_text(body_html)
-    footer_text = (
+    footer_text = _footer_text(unsub)
+    return Message(subject=subject, html=html, text=body_text + footer_text, body_text=body_text, unsubscribe_url=unsub)
+
+
+def _footer_text(unsub: str) -> str:
+    return (
         f"\n\n--\nYou received this email because {config.footer_reason()}.\n"
         f"{config.org_name()}, {config.org_address()}\nUnsubscribe: {unsub}"
     )
-    return Message(subject=subject, html=html, text=body_text + footer_text, body_text=body_text, unsubscribe_url=unsub)
+
+
+def _build_from_template(template_id: str, subject: str, unsub: str) -> Message:
+    esc = lambda v: htmllib.escape(v, quote=False)
+    note = (f"You received this email because {esc(config.footer_reason())}.<br>"
+            f"{esc(config.org_name())}, {esc(config.org_address())}")
+    page = templates.render(template_id, SALUTATION, unsub, note)
+    # body_text excludes the added footer line, like the custom-message path
+    body_text = _html_to_text(templates.visible_html(page.replace(note, "")))
+    return Message(subject=subject, html=page, text=body_text + _footer_text(unsub), body_text=body_text,
+                   unsubscribe_url=unsub, ready_made=True)
 
 
 def preflight_report(inv: dict | None = None) -> dict:
@@ -148,7 +155,10 @@ def preflight_report(inv: dict | None = None) -> dict:
         if not INVITATION_PATH.exists():
             return {"saved": False, "blocks": ["No invitation saved yet."], "warnings": [], "risk": "high", "ok": False}
         inv = load_invitation()
-    msg = build_message("sample@example.com", "Alex Sample", inv, preview=True)
+    try:
+        msg = build_message("sample@example.com", "Alex Sample", inv, preview=True)
+    except ValueError as e:
+        return {"saved": True, "blocks": [str(e)], "warnings": [], "risk": "high", "ok": False}
     report = analyze(msg)
     report.update(saved=True, subject=msg.subject, preview_text=msg.body_text)
     return report

@@ -18,10 +18,10 @@ domain-authentication check, and hard stops whenever something looks unhealthy.
 | **Bounce + complaint handling** | Brevo reports bounces/spam complaints to your Render service; they join the suppression list automatically. 3 soft bounces = suppressed. |
 | **Fail-closed** | If the unsubscribe list can't be checked, **nothing is sent**. |
 | **Spam checklist** | ~50 blocked scam phrases, ~40 warn phrases, ALL CAPS, `!!!`, link shorteners, hidden text, fake `Re:`, phishing-style links, too many links/images, unfilled `{placeholders}`. Blocks stop the send. |
-| **Test first** | You must send yourself a test of the *exact* current wording before any real send. |
-| **Domain check** | Looks up SPF / DKIM / DMARC. Missing SPF or DMARC = sending refused. |
+| **Test first** | Recommended (not required): send yourself a test of the exact wording before a real send. |
+| **Domain check** | Looks up SPF / DKIM / DMARC and shows warnings. Missing records no longer block sending. |
 | **Health monitor** | Pauses if bounces >3%, blocks >2%, or complaints >0.1% (Gmail's own line). Also aborts mid-run after 8 failures in a row. |
-| **List hygiene** | On upload: removes duplicates, bad syntax, role addresses (`info@`…), disposable domains, typo domains (`gmial.com`), domains with no mail server, and anyone suppressed before. Consent checkbox on every upload. |
+| **List hygiene** | On upload: removes duplicates, bad syntax, system addresses (`noreply@`, `postmaster@`…), disposable domains, typo domains (`gmial.com`), domains with no mail server, and anyone suppressed before. |
 | **Human pacing** | Random 3–8 s pause between emails, plain-text twin of every email, no tracking pixels, one email at a time. |
 
 ## The dashboard (v3)
@@ -94,3 +94,14 @@ Failed contacts from the old version? `python -m pipeline.tracker requeue` puts 
 
 ## Tests
 `pip install pytest httpx` then `python -m pytest -q tests`
+
+## Ready-made HTML emails
+Invitation tab → **Email design** → pick the template → set the subject → **Save** → **Send test** → send.
+Templates are the `.html` files in `email_templates/`; drop in another file and restart to add one.
+The file is not edited: the name, the one-click unsubscribe link and your postal address are filled in at send time.
+Choose **Write my own message** to go back to the text editor.
+
+## Email status
+The **Email status** tab lists the actual addresses: unsubscribed, failed, bounced, complained,
+filtered at upload (with the reason) and still waiting. Each list can be searched, copied or exported.
+**Download Excel report** (here and on the Dashboard) saves all of them in one `.xlsx` file, one sheet per group.

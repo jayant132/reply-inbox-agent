@@ -27,19 +27,17 @@ def test_invitation_preview_and_save(sandbox, monkeypatch):
     bad = c.post("/api/invitation/preview", json={"subject": "FREE MONEY", "body": "Act now"}).json()
     assert bad["blocks"] and bad["risk"] == "high"
     good = c.post("/api/invitation", json={"subject": "You're invited, {first_name}", "body": "Hi {first_name},\n\nJoin us on 20 January.\n\nThanks"}).json()
-    assert good["ok"] and "Alex" in good["subject_preview"] and "Unsubscribe" in good["html_preview"]
+    assert good["ok"] and good["subject_preview"] == "You're invited, Sir/Madam" and "Unsubscribe" in good["html_preview"]
     assert c.post("/api/invitation", json={"subject": "", "body": ""}).status_code == 400
     assert c.get("/api/invitation").json()["saved"] is True
 
 
-def test_upload_requires_consent_and_lists_contacts(sandbox, monkeypatch):
+def test_upload_needs_no_consent_and_lists_contacts(sandbox, monkeypatch):
     from ui import dashboard
 
     monkeypatch.setattr(dashboard, "RAW_XLSX", sandbox / "raw.xlsx")
     c = _client(sandbox, monkeypatch)
-    r = c.post("/api/upload", files={"file": ("x.csv", b"email,name\na@example.com,Ann\n")}, data={})
-    assert r.status_code == 400 and "tick the box" in r.json()["message"]
-    r = c.post("/api/upload", files={"file": ("x.csv", b"email,name\nann@example.com,Ann\nbob@example.com,Bob\n")}, data={"consent": "yes"})
+    r = c.post("/api/upload", files={"file": ("x.csv", b"email,name\nann@example.com,Ann\nbob@example.com,Bob\n")}, data={})
     assert r.status_code == 200 and r.json()["result"]["new_inserted"] == 2
     d = c.get("/api/contacts?status=pending&q=ann").json()
     assert d["total"] == 1 and d["rows"][0]["email"] == "ann@example.com"

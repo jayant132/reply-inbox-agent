@@ -20,9 +20,7 @@ class SendResult:
 
 def send_email(to_email: str, to_name: str | None, subject: str, html_content: str,
                text_content: str, unsubscribe_url: str) -> SendResult:
-    recipient = {"email": to_email}
-    if to_name and to_name.strip():
-        recipient["name"] = to_name.strip()[:60]
+    recipient = {"email": to_email}  # address only: names are never put on the To line
     payload = {
         "sender": {"name": os.environ["FROM_NAME"], "email": os.environ["FROM_EMAIL"]},
         "to": [recipient],

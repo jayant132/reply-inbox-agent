@@ -1,11 +1,11 @@
 """Send orchestration, shared by the dashboard and daily_runner.py.
 
 Every real send passes these gates, in order. If any gate fails, NOTHING is sent:
-  1. settings complete (.env)            5. Brevo bounce / complaint rates healthy
-  2. SPF + DMARC exist for your domain   6. invitation passes the spam checklist
-  3. unsubscribe list synced (fail closed) 7. you sent yourself a test of this exact wording
-  4. warm-up daily cap not exceeded
-Then each individual email is re-checked and sent with a randomised pause."""
+  1. settings complete (.env)            4. warm-up daily cap not exceeded
+  2. unsubscribe list synced (fail closed) 5. Brevo bounce / complaint rates healthy
+  3. invitation passes the spam checklist
+(Relaxed in this version: SPF/DMARC/DKIM only produce a warning, and a test email is recommended
+but not required.) Then each individual email is re-checked and sent with a randomised pause."""
 
 from __future__ import annotations
 
@@ -173,8 +173,8 @@ def readiness() -> dict:
         else:
             add("Spam checklist", "ok", "Invitation passes every check.")
         tested = get_state().get("tested_hash") == invitation_hash(load_invitation())
-        add("Test email", "ok" if tested else "fail",
-            "You sent yourself this exact version." if tested else "Send yourself a test of this exact wording first.")
+        add("Test email", "ok" if tested else "warn",
+            "You sent yourself this exact version." if tested else "Recommended: send yourself a test of this exact wording first.")
 
     dns = dns_check.cached()
     if not dns:
@@ -182,7 +182,7 @@ def readiness() -> dict:
     else:
         bl = dns_check.blockers(dns)
         if bl:
-            add("Domain authentication", "fail", bl[0])
+            add("Domain authentication", "warn", bl[0] + " (not blocking — sending is still allowed)")
         elif any(dns[k]["status"] in ("missing", "warn") for k in ("spf", "dkim", "dmarc")):
             add("Domain authentication", "warn", "Some records need attention — see the Safety card.")
         else:
@@ -210,11 +210,12 @@ def send_test(to_email: str) -> tuple[bool, str]:
     if not INVITATION_PATH.exists():
         return False, "Save your invitation first."
     inv = load_invitation()
-    msg = build_message(to_email, "Test Reader", inv)
+    # No name on a test send: the greeting stays "Dear Sir/Madam," and the To line shows only the address.
+    msg = build_message(to_email, "", inv)
     rep = analyze(msg)
     if rep["blocks"]:
         return False, "Not sent — fix this first: " + rep["blocks"][0]
-    res = send_email(to_email, "Test Reader", msg.subject, msg.html, msg.text, msg.unsubscribe_url)
+    res = send_email(to_email, "", msg.subject, msg.html, msg.text, msg.unsubscribe_url)
     if not res.ok:
         return False, f"Brevo error: {res.info}"
     today, n = load_quota()
@@ -267,8 +268,8 @@ def _run(summary: dict) -> None:
     _log("Checking your domain's SPF / DKIM / DMARC…")
     dns = dns_check.cached_or_run(config.from_domain())
     bl = dns_check.blockers(dns)
-    if bl:
-        return _stop(summary, bl[0] + " Without it Gmail/Yahoo will send you to spam. Fix it, then press “Check my domain”.")
+    if bl:  # warning only: small senders are not required to have SPF/DMARC, so we carry on
+        _log("Heads-up (not blocking): " + " ".join(bl))
 
     _phase(2)
     _log("Checking the unsubscribe list…")
@@ -291,7 +292,7 @@ def _run(summary: dict) -> None:
     if rep["blocks"]:
         return _stop(summary, "Invitation failed the spam checklist: " + " | ".join(rep["blocks"][:3]))
     if get_state().get("tested_hash") != invitation_hash(inv):
-        return _stop(summary, "Send yourself a test of this exact invitation first (it changed since the last test).")
+        _log("Heads-up: you haven't sent yourself a test of this exact wording (not required).")
 
     plan = todays_plan()
     w = plan["warmup"]

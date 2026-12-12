@@ -26,18 +26,18 @@ def _inv(subject="Join us, {first_name}", body="Hi {first_name},\n\nWe would lov
 
 def test_message_has_unsubscribe_address_and_text_part():
     m = invitation.build_message("amy@example.com", "dr. AMY LEE", _inv())
-    assert m.subject == "Join us, Amy"
+    assert m.subject == "Join us, Sir/Madam"
     assert m.unsubscribe_url in m.html and m.unsubscribe_url in m.text
     assert "12 Example Street" in m.html and "12 Example Street" in m.text
-    assert "Hi Amy," in m.body_text
+    assert "Hi Sir/Madam," in m.body_text and "amy lee" not in m.html.lower()
     assert analyze(m)["ok"], analyze(m)
 
 
-def test_name_is_escaped_and_blank_name_falls_back():
+def test_contact_name_is_never_used():
     m = invitation.build_message("x@example.com", "<script>alert(1)</script>", _inv())
-    assert "<script>" not in m.html
+    assert "<script>" not in m.html and "alert(1)" not in m.html
     m2 = invitation.build_message("x@example.com", None, _inv())
-    assert "Hi there," in m2.body_text
+    assert "Hi Sir/Madam," in m2.body_text
 
 
 # ---------------------------------------------------------------- spam checklist
@@ -83,7 +83,7 @@ def test_clean_and_store_filters_and_suppression(sandbox):
     suppression.suppress("gone@example.com", "unsubscribed")
     path = _xlsx(sandbox, [
         ["good@example.com", "ANN PAYNE"], ["GOOD@example.com", "dup"], ["bad-format", "x"],
-        ["info@example.com", "role"], ["u@mailinator.com", "tmp"], ["a@gmial.com", "typo"],
+        ["noreply@example.com", "role"], ["u@mailinator.com", "tmp"], ["a@gmial.com", "typo"],
         ["gone@example.com", "Gone"], ["ok2@example.com", None],
     ])
     r = clean_contacts.clean_and_store(path, verify_mx=False)

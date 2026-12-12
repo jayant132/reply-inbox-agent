@@ -97,7 +97,8 @@ def analyze(msg: Message) -> dict:
     # ---- unsafe / sneaky HTML ---------------------------------------------
     if re.search(r"<\s*(script|iframe|form|object|embed)\b|javascript:", html, re.I):
         blocks.append("Email contains script/iframe/form code, which mail providers reject.")
-    if re.search(r"display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0\b", html, re.I):
+    # Ready-made templates legitimately use a hidden preview line and font-size:0 spacing.
+    if not msg.ready_made and re.search(r"display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0\b", html, re.I):
         blocks.append("Email contains hidden text — a classic spam signal.")
     imgs = len(re.findall(r"<img\b", html, re.I))
     if imgs:

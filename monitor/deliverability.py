@@ -36,5 +36,5 @@ def is_safe_to_send() -> tuple[bool, str]:
     try:
         stats = get_stats(days=3)
     except Exception as e:
-        return False, f"Couldn't read Brevo's delivery stats ({str(e)[:100]}). Try again in a minute."
+        return True, f"Couldn't read Brevo's delivery stats ({str(e)[:100]}) — continuing without the health check."
     return evaluate(stats)

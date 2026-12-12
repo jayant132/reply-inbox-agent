@@ -5,10 +5,13 @@ from __future__ import annotations
 import re
 from concurrent.futures import ThreadPoolExecutor
 
-EMAIL_RE = re.compile(r"^[a-z0-9._%+\-]+@[a-z0-9\-]+(\.[a-z0-9\-]+)*\.[a-z]{2,}$")
+# Any domain extension is accepted (.com, .in, .co.in, .solutions, punycode such as .xn--p1ai ...).
+# Whether the domain can really receive mail is decided by the MX check, not by its extension.
+EMAIL_RE = re.compile(r"^[a-z0-9._%+'\-]+@[a-z0-9\-]+(\.[a-z0-9\-]+)*\.([a-z]{2,}|xn--[a-z0-9\-]{2,})$")
 
+# Only unattended / system mailboxes. Business mailboxes such as info@, admin@ and support@ are allowed.
 ROLE_PREFIXES = {
-    "admin", "administrator", "info", "support", "noreply", "no-reply", "donotreply",
+    "noreply", "no-reply", "donotreply",
     "do-not-reply", "webmaster", "postmaster", "hostmaster", "abuse", "spam", "root",
     "mailer-daemon", "bounce", "bounces", "unsubscribe", "security", "noc",
 }

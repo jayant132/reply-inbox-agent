@@ -34,8 +34,9 @@ from pydantic import BaseModel  # noqa: E402
 
 from agent.invitation import DEFAULT_INVITATION, INVITATION_PATH, build_message, invitation_hash, preflight_report  # noqa: E402
 from agent.invitation import save_invitation as save_inv  # noqa: E402
+from agent.templates import list_templates  # noqa: E402
 from monitor import dns_check  # noqa: E402
-from pipeline import suppression  # noqa: E402
+from pipeline import email_status, suppression  # noqa: E402
 from pipeline.clean_contacts import clean_and_store, get_removed_log  # noqa: E402
 from pipeline.clean_contacts import init_db as init_contacts_db  # noqa: E402
 from pipeline.tracker import activity_counts, counts, get_activity, get_contacts, requeue_failed  # noqa: E402
@@ -101,7 +102,7 @@ def api_overview():
     steps = [
         {"key": "upload", "label": "Upload contacts", "done": total > 0, "detail": f"{total} loaded" if total else "No list yet"},
         {"key": "invite", "label": "Write invitation", "done": inv_saved, "detail": "Saved" if inv_saved else "Not written yet"},
-        {"key": "test", "label": "Send a test", "done": bool(tested), "detail": "Tested" if tested else "Needed before sending"},
+        {"key": "test", "label": "Send a test", "done": bool(tested), "detail": "Tested" if tested else "Optional (recommended)"},
         {"key": "send", "label": "Send", "done": c.get("sent", 0) > 0, "detail": f"{c.get('sent', 0)} sent" if c.get("sent") else "Ready when you are"},
     ]
     sup = suppression.counts()
@@ -117,8 +118,8 @@ def api_overview():
         "sender": {"email": config.from_email(), "name": config.get("FROM_NAME"), "org": config.org_name()},
         "suppression": {
             "unsubscribed": sup.get("unsubscribed", 0) + sup.get("manual", 0),
-            "bounced": sup.get("hard_bounce", 0) + sup.get("blocked", 0) + sup.get("invalid_email", 0),
-            "complained": sup.get("spam", 0),
+            "bounced": sup.get("hard_bounce", 0) + sup.get("blocked", 0) + sup.get("invalid_email", 0) + sup.get("invalid", 0),
+            "complained": sup.get("spam", 0) + sup.get("complaint", 0),
         },
         "sync": {"msg": st.get("last_sync_msg", ""), "ok": st.get("last_sync_ok"), "at": st.get("last_sync", "")},
         "tested_to": st.get("tested_to", ""),
@@ -140,9 +141,7 @@ def api_removed(limit: int = 100):
 
 
 @app.post("/api/upload")
-def api_upload(file: UploadFile, consent: str = Form("")):
-    if consent != "yes":
-        return JSONResponse({"ok": False, "message": "Please tick the box confirming these contacts expect to hear from you."}, status_code=400)
+def api_upload(file: UploadFile, consent: str = Form("")):  # "consent" is accepted but no longer required
     RAW_XLSX.parent.mkdir(exist_ok=True)
     with open(RAW_XLSX, "wb") as f:
         shutil.copyfileobj(file.file, f)
@@ -162,10 +161,13 @@ def api_requeue():
 class InvitationIn(BaseModel):
     subject: str = ""
     body: str = ""
+    template: str = ""  # id of a ready-made template; empty = your own message
 
 
-def _analyse(subject: str, body: str) -> dict:
-    inv = {"subject": subject, "body": body}
+def _analyse(subject: str, body: str, template: str = "") -> dict:
+    inv = {"subject": subject, "body": body, "template": template}
+    if template and template not in {t["id"] for t in list_templates()}:
+        inv["template"] = ""  # saved template was removed: show the written message instead
     rep = preflight_report(inv)
     msg = build_message("sample@example.com", "Alex Sample", inv, preview=True)
     return {
@@ -187,21 +189,29 @@ def api_invitation():
     out = {"saved": saved, "subject": inv["subject"], "body": inv["body"],
            "tested": bool(saved and st.get("tested_hash") == invitation_hash(inv)),
            "tested_to": st.get("tested_to", ""), "tested_at": st.get("tested_at", "")}
-    out.update(_analyse(inv["subject"], inv["body"]))
+    out["template"] = inv.get("template", "")
+    out.update(_analyse(inv["subject"], inv["body"], out["template"]))
     return out
 
 
 @app.post("/api/invitation/preview")
 def api_invitation_preview(data: InvitationIn):
-    return _analyse(data.subject, data.body)
+    return _analyse(data.subject, data.body, data.template)
+
+
+@app.get("/api/templates")
+def api_templates():
+    return {"templates": list_templates()}
 
 
 @app.post("/api/invitation")
 def api_invitation_save(data: InvitationIn):
-    if not data.subject.strip() or not data.body.strip():
+    if data.template and data.template not in {t["id"] for t in list_templates()}:
+        return JSONResponse({"ok": False, "message": "That email template no longer exists."}, status_code=400)
+    if not data.subject.strip() or not (data.body.strip() or data.template):
         return JSONResponse({"ok": False, "message": "Both the subject and the message are required."}, status_code=400)
-    save_inv(data.subject, data.body)
-    return {"ok": True, "message": "Saved. Send yourself a fresh test before sending (the wording changed).", **_analyse(data.subject, data.body)}
+    save_inv(data.subject, data.body, data.template)
+    return {"ok": True, "message": "Saved. Send yourself a fresh test before sending (the wording changed).", **_analyse(data.subject, data.body, data.template)}
 
 
 class TestIn(BaseModel):
@@ -244,16 +254,65 @@ def api_activity(kind: str = "all", q: str = "", scope: str = "all", limit: int 
     return {"rows": rows, "total": total, "counts": activity_counts(day)}
 
 
-@app.get("/api/activity.csv")
-def api_activity_csv(kind: str = "all", scope: str = "all"):
-    rows, _ = get_activity(kind, "", _today() if scope == "today" else None, 500, 0)
+def _safe_cell(v):  # stop spreadsheet programs treating a value as a formula
+    v = "" if v is None else str(v)
+    return "'" + v if v[:1] in ("=", "+", "-", "@") else v
+
+
+def _csv_download(header: list, rows: list, filename: str) -> Response:
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["time", "email", "name", "status", "detail"])
-    for r in rows:
-        w.writerow([r["ts"], r["email"], r["name"], r["status"], r["detail"]])
-    return Response(buf.getvalue(), media_type="text/csv",
-                    headers={"Content-Disposition": f'attachment; filename="emails-{kind}-{_today()}.csv"'})
+    w.writerow(header)
+    w.writerows([_safe_cell(v) for v in row] for row in rows)
+    # The leading BOM makes Excel read non-English names correctly.
+    return Response("\ufeff" + buf.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@app.get("/api/activity.csv")
+def api_activity_csv(kind: str = "all", scope: str = "all"):
+    day = _today() if scope == "today" else None
+    log, total = get_activity(kind, "", day, 500, 0)
+    while len(log) < total:  # every row, not only the first 500
+        more, _ = get_activity(kind, "", day, 500, len(log))
+        if not more:
+            break
+        log += more
+    rows = [[r["ts"], r["email"], r["name"], r["status"], r["detail"]] for r in log]
+
+    # "All" and "Not sent" also list the addresses that never reach the send log: unsubscribed,
+    # bounced, complaints, filtered at upload and still waiting. These are current totals, so they
+    # are included for "Today" as well.
+    if kind in ("all", "notsent"):
+        listed = {r["email"] for r in log if r["status"] != "sent"}
+        for g in email_status.report()["groups"]:
+            always = g["key"] in ("unsubscribed", "bounced", "complained")
+            rows += [[r["at"], r["email"], r["name"], g["label"], r["reason"]]
+                     for r in g["rows"] if always or r["email"] not in listed]
+
+    name = kind if kind.isalpha() else "all"
+    return _csv_download(["time", "email", "name", "status", "detail"], rows, f"emails-{name}-{_today()}.csv")
+
+
+# ------------------------------------------------------------------ email status: exact addresses
+@app.get("/api/email_status")
+def api_email_status():
+    return email_status.report()
+
+
+@app.get("/api/email_report.xlsx")
+def api_email_report_xlsx():
+    return Response(email_status.excel_report(),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="email-report-{_today()}.xlsx"'})
+
+
+@app.get("/api/email_status.csv")
+def api_email_status_csv(group: str = "all"):
+    rows = [[g["label"], *(r[k] for k in ("email", "name", "reason", "at"))]
+            for g in email_status.report()["groups"] if group in ("all", g["key"]) for r in g["rows"]]
+    name = group if group.isalpha() else "all"
+    return _csv_download(["category", "email", "name", "reason", "time"], rows, f"email-status-{name}-{_today()}.csv")
 
 
 # ------------------------------------------------------------------ replies, delivery stats, safety

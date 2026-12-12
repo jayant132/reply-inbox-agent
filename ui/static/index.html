@@ -84,6 +84,7 @@ main{min-width:0;padding:0 32px 60px}
 input[type=text],input[type=email],input[type=search],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);transition:.15s}
 input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);outline:none}
 textarea{resize:vertical;line-height:1.55;min-height:220px}
+textarea:disabled,.code-chip:disabled{opacity:.45;cursor:not-allowed}
 label.l{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);margin:0 0 6px}
 .field{margin-bottom:14px}
 .search{position:relative;min-width:220px}
@@ -314,7 +315,7 @@ details.card .chev{margin-left:auto;transition:.2s}details.card[open] .chev{tran
         <div class="card"><h3>Ready to send?</h3><p class="sub">Everything below must be green before the Send button unlocks.</p><div id="ready-list"></div></div>
       </div>
       <div class="card flush mt">
-        <div class="card-head"><h3><svg class="i"><use href="#i-activity"/></svg>Latest email activity <span class="pill info" id="dash-live" style="margin-left:6px">Live</span></h3><button class="btn ghost sm" data-go="activity">View all</button></div>
+        <div class="card-head"><h3><svg class="i"><use href="#i-activity"/></svg>Latest email activity <span class="pill info" id="dash-live" style="margin-left:6px">Live</span></h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-xlsx><svg class="i sm"><use href="#i-download"/></svg>Download Excel report</button><button class="btn ghost sm" data-go="activity">View all</button></div></div>
         <div class="tbl-wrap" id="dash-feed"></div>
       </div>
     </section>
@@ -332,8 +333,7 @@ details.card .chev{margin-left:auto;transition:.2s}details.card[open] .chev{tran
             <div class="file" id="drop-file"></div>
           </div>
           <input type="file" id="file-input" accept=".xlsx,.csv" class="hide">
-          <label class="consent"><input type="checkbox" id="consent"><span>I confirm these people gave us their address or expect to hear from us (members, registrants, past attendees…). Emailing strangers is the #1 cause of spam complaints.</span></label>
-          <button class="btn" id="upload-btn" disabled><svg class="i"><use href="#i-upload"/></svg>Upload &amp; clean list</button>
+          <button class="btn" id="upload-btn" disabled style="margin-top:14px"><svg class="i"><use href="#i-upload"/></svg>Upload &amp; clean list</button>
           <div id="upload-result"></div>
           <p class="hint" style="margin-top:12px">Re-uploading the same file is safe — people already in the list are skipped, so nobody is emailed twice.</p>
         </div>
@@ -363,6 +363,8 @@ details.card .chev{margin-left:auto;transition:.2s}details.card[open] .chev{tran
         <div class="card">
           <h3><svg class="i"><use href="#i-file"/></svg>Write your invitation</h3>
           <p class="sub">The preview and spam check on the right update as you type.</p>
+          <div class="field"><label class="l" for="inv-template">Email design</label><select id="inv-template"><option value="">Write my own message</option></select>
+            <p class="hint hide" id="tpl-note" style="margin-top:8px">This ready-made HTML is sent as the email body. Your written message is kept, but not used. <button class="code-chip hide" id="tpl-subject">Use suggested subject</button></p></div>
           <div class="field"><label class="l" for="inv-subject">Subject line</label><input type="text" id="inv-subject" autocomplete="off"></div>
           <div class="field">
             <label class="l" for="inv-body">Message</label>
@@ -385,7 +387,7 @@ details.card .chev{margin-left:auto;transition:.2s}details.card[open] .chev{tran
         <div style="display:flex;flex-direction:column;gap:16px">
           <div class="card flush">
             <div class="card-head"><h3>Preview</h3><div class="seg" id="prev-seg"><button class="on" data-v="html">Email</button><button data-v="text">Plain text</button></div></div>
-            <div class="mail-head"><span class="muted">Subject for “Alex Sample”</span><b id="prev-subject"></b></div>
+            <div class="mail-head"><span class="muted">Subject preview</span><b id="prev-subject"></b></div>
             <div class="iframe-box" style="border:0;border-radius:0"><iframe id="prev-frame" title="Email preview" sandbox></iframe></div>
             <pre id="prev-text" class="hide mono" style="margin:0;padding:16px;white-space:pre-wrap;font-size:12.5px;height:340px;overflow:auto;background:var(--surface-2)"></pre>
           </div>
@@ -459,6 +461,27 @@ details.card .chev{margin-left:auto;transition:.2s}details.card[open] .chev{tran
         <div id="a-sub" style="padding:10px 20px;border-bottom:1px solid var(--line);display:none"><div class="chips" id="a-subchips"></div></div>
         <div class="tbl-wrap" id="a-table"></div>
         <div class="pager"><span id="a-info"></span><button class="btn ghost sm hide" id="a-more">Show more</button></div>
+      </div>
+    </section>
+
+    <!-- ================= EMAIL STATUS ================= -->
+    <section class="page" id="page-status">
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">
+        <div><h3>Download the full report</h3><p class="sub" style="margin:0">One Excel file with unsubscribed, failed, bounced, filtered and waiting emails, each on its own sheet.</p></div>
+        <button class="btn lg" data-xlsx><svg class="i"><use href="#i-download"/></svg>Download Excel report</button>
+      </div>
+      <div class="grid g3 mt" id="es-tiles"></div>
+      <div class="card flush mt">
+        <div class="card-head">
+          <div class="chips" id="es-chips"></div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <div class="search"><svg class="i sm"><use href="#i-search"/></svg><input type="search" id="es-q" placeholder="Search email, name or reason"></div>
+            <button class="btn ghost sm" id="es-sync"><svg class="i sm"><use href="#i-refresh"/></svg>Sync unsubscribes</button>
+            <button class="btn ghost sm" id="es-copy">Copy addresses</button>
+            <button class="btn ghost sm" id="es-csv"><svg class="i sm"><use href="#i-download"/></svg>Export CSV</button>
+          </div>
+        </div>
+        <div class="tbl-wrap" id="es-table" style="max-height:60vh"></div>
       </div>
     </section>
 
@@ -601,6 +624,7 @@ const PAGES = {
   invitation: { t: 'Invitation', s: 'Write, preview and test your email', i: 'file' },
   send: { t: 'Send live', s: 'Watch every email go out in real time', i: 'send' },
   activity: { t: 'Sent & not sent', s: 'A live record of every email attempt', i: 'activity' },
+  status: { t: 'Email status', s: 'Exactly who unsubscribed and who did not get your email', i: 'list' },
   replies: { t: 'Replies', s: 'Answers from your contacts, as they arrive', i: 'inbox' },
   safety: { t: 'Safety', s: 'Keep your domain out of the spam folder', i: 'shield' },
 };
@@ -618,7 +642,7 @@ function route() {
   $$('.nav button').forEach(b => b.classList.toggle('active', b.dataset.go === p));
   $('#page-title').textContent = PAGES[p].t; $('#page-sub').textContent = PAGES[p].s;
   document.title = PAGES[p].t + ' · IEPC Mailer';
-  ({ dashboard: refreshAll, contacts: () => { loadContacts(); loadRemoved(); }, invitation: loadInvitation, send: () => { renderSend(); loadUpNext(); }, activity: loadActivity, replies: pollReplies, safety: loadSafety }[p] || (() => {}))();
+  ({ dashboard: refreshAll, contacts: () => { loadContacts(); loadRemoved(); }, invitation: loadInvitation, send: () => { renderSend(); loadUpNext(); }, activity: loadActivity, status: loadStatus, replies: pollReplies, safety: loadSafety }[p] || (() => {}))();
   window.scrollTo(0, 0);
 }
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); go(g.dataset.go); } });
@@ -722,41 +746,54 @@ async function loadRemoved() {
 }
 let pickedFile = null;
 function setFile(f) { pickedFile = f; $('#drop-file').textContent = f ? '📄 ' + f.name + ' (' + Math.max(1, Math.round(f.size / 1024)) + ' KB)' : ''; syncUpload(); }
-function syncUpload() { $('#upload-btn').disabled = !(pickedFile && $('#consent').checked); }
+function syncUpload() { $('#upload-btn').disabled = !pickedFile; }
 $('#drop').onclick = () => $('#file-input').click();
 $('#drop').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#file-input').click(); } };
 $('#file-input').onchange = e => setFile(e.target.files[0] || null);
-$('#consent').onchange = syncUpload;
 ['dragenter', 'dragover'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.add('over'); }));
 ['dragleave', 'drop'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.remove('over'); }));
 $('#drop').addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) setFile(f); });
 $('#upload-btn').onclick = async () => {
   const btn = $('#upload-btn'); busy(btn, true, 'Cleaning your list…');
-  const fd = new FormData(); fd.append('file', pickedFile); fd.append('consent', 'yes');
+  const fd = new FormData(); fd.append('file', pickedFile);
   const box = $('#upload-result');
   try {
     const d = await api('/api/upload', { method: 'POST', body: fd }); const r = d.result;
     box.innerHTML = `<div class="result"><b>${r.total_rows} rows read → ${r.new_inserted} added</b>${r.removed_count ? `<div>${r.removed_count} removed:</div><div class="chips">${Object.entries(r.removed_breakdown).map(([k, v]) => `<span class="pill">${v} · ${esc(k)}</span>`).join('')}</div>` : '<div>Nothing needed removing.</div>'}</div>`;
-    toast(`${r.new_inserted} contacts added`, 'ok'); setFile(null); $('#file-input').value = ''; $('#consent').checked = false; syncUpload();
+    toast(`${r.new_inserted} contacts added`, 'ok'); setFile(null); $('#file-input').value = ''; syncUpload();
     S.c.status = 'pending'; S.c.page = 0; loadContacts(); loadRemoved(); loadOverview();
   } catch (e) { box.innerHTML = `<div class="result err">${esc(e.message)}</div>`; toast(e.message, 'bad'); }
   busy(btn, false); syncUpload();
 };
 
 /* ===================================================== invitation */
-const invEls = { s: $('#inv-subject'), b: $('#inv-body') };
+const invEls = { s: $('#inv-subject'), b: $('#inv-body'), t: $('#inv-template') };
+const invData = () => ({ subject: invEls.s.value, body: invEls.b.value, template: invEls.t.value });
+let TEMPLATES = [];
+async function loadTemplates() {
+  if (TEMPLATES.length) return;
+  try { TEMPLATES = (await api('/api/templates')).templates; invEls.t.insertAdjacentHTML('beforeend', TEMPLATES.map(t => `<option value="${esc(t.id)}">Ready-made: ${esc(t.label)}</option>`).join('')); } catch (e) {}
+}
+function syncTemplateUi() {
+  const t = TEMPLATES.find(x => x.id === invEls.t.value);
+  invEls.b.disabled = !!invEls.t.value; $$('[data-ph]').forEach(b => b.disabled = !!invEls.t.value);
+  $('#tpl-note').classList.toggle('hide', !invEls.t.value);
+  $('#tpl-subject').classList.toggle('hide', !(t && t.subject && t.subject !== invEls.s.value));
+}
 async function loadInvitation() {
   if (S.inv.loaded && S.inv.dirty) return;
   try {
-    const d = await api('/api/invitation'); invEls.s.value = d.subject; invEls.b.value = d.body;
-    S.inv.saved = { s: d.subject, b: d.body, saved: d.saved }; S.inv.loaded = true; S.inv.dirty = false;
+    await loadTemplates();
+    const d = await api('/api/invitation'); invEls.s.value = d.subject; invEls.b.value = d.body; invEls.t.value = d.template || '';
+    S.inv.saved = { s: d.subject, b: d.body, t: invEls.t.value, saved: d.saved }; S.inv.loaded = true; S.inv.dirty = false;
     renderPreview(d); renderTestStatus(d); syncInvButtons(); updateCount();
   } catch (e) { toast(e.message, 'bad'); }
 }
 function updateCount() { const w = (invEls.b.value.trim().match(/\S+/g) || []).length; $('#inv-count').textContent = `${w} words`; }
 function syncInvButtons() {
-  const s = S.inv.saved || {}; const dirty = invEls.s.value !== s.s || invEls.b.value !== s.b; S.inv.dirty = dirty;
-  $('#inv-save').disabled = !dirty || !invEls.s.value.trim() || !invEls.b.value.trim();
+  const s = S.inv.saved || {}; const dirty = invEls.s.value !== s.s || invEls.b.value !== s.b || invEls.t.value !== s.t; S.inv.dirty = dirty;
+  syncTemplateUi();
+  $('#inv-save').disabled = !dirty || !invEls.s.value.trim() || !(invEls.b.value.trim() || invEls.t.value);
   $('#inv-unsaved').classList.toggle('hide', !dirty); $('#inv-saved-pill').classList.toggle('hide', dirty || !s.saved);
 }
 function renderPreview(d) {
@@ -772,14 +809,16 @@ function renderTestStatus(d) {
     : `<div class="banner warn" style="margin:0">${ic('alert')}<div><b>Test needed</b>Send yourself this exact version before the first real send.</div></div>`;
 }
 const runPreview = debounce(async () => {
-  try { renderPreview(await post('/api/invitation/preview', { subject: invEls.s.value, body: invEls.b.value })); } catch (e) {}
+  try { renderPreview(await post('/api/invitation/preview', invData())); } catch (e) {}
 }, 450);
 [invEls.s, invEls.b].forEach(el => el.addEventListener('input', () => { syncInvButtons(); updateCount(); runPreview(); }));
-$$('[data-ph]').forEach(b => b.onclick = () => { const t = invEls.b, a = t.selectionStart, z = t.selectionEnd; t.setRangeText(b.dataset.ph, a, z, 'end'); t.focus(); t.dispatchEvent(new Event('input')); });
+invEls.t.addEventListener('change', () => { syncInvButtons(); runPreview(); });
+$('#tpl-subject').onclick = () => { const t = TEMPLATES.find(x => x.id === invEls.t.value); if (t) { invEls.s.value = t.subject; invEls.s.dispatchEvent(new Event('input')); } };
+$$('[data-ph]').forEach(b => b.onclick = () => { const t = invEls.b; if (t.disabled) return; const a = t.selectionStart, z = t.selectionEnd; t.setRangeText(b.dataset.ph, a, z, 'end'); t.focus(); t.dispatchEvent(new Event('input')); });
 $('#prev-seg').onclick = e => { const b = e.target.closest('button'); if (!b) return; $$('#prev-seg button').forEach(x => x.classList.toggle('on', x === b)); const h = b.dataset.v === 'html'; $('#prev-frame').parentElement.classList.toggle('hide', !h); $('#prev-text').classList.toggle('hide', h); };
 $('#inv-save').onclick = async () => {
   const btn = $('#inv-save'); busy(btn, true, 'Saving…');
-  try { const d = await post('/api/invitation', { subject: invEls.s.value, body: invEls.b.value }); S.inv.saved = { s: invEls.s.value, b: invEls.b.value, saved: true }; renderPreview(d); toast('Invitation saved', 'ok'); const o = await api('/api/invitation'); renderTestStatus(o); loadOverview(); }
+  try { const d = await post('/api/invitation', invData()); S.inv.saved = { s: invEls.s.value, b: invEls.b.value, t: invEls.t.value, saved: true }; renderPreview(d); toast('Invitation saved', 'ok'); const o = await api('/api/invitation'); renderTestStatus(o); loadOverview(); }
   catch (e) { toast(e.message, 'bad'); }
   busy(btn, false); syncInvButtons();
 };
@@ -917,12 +956,50 @@ $('#a-scope').onclick = e => { const b = e.target.closest('button'); if (b) { S.
 document.addEventListener('click', e => { const b = e.target.closest('[data-ak]'); if (b) { S.a.kind = b.dataset.ak; loadActivity(); } const k = e.target.closest('[data-akind]'); if (k) { S.a.kind = k.dataset.akind; loadActivity(); } });
 $('#a-q').addEventListener('input', debounce(e => { S.a.q = e.target.value; loadActivity(); }));
 $('#a-more').onclick = () => { S.a.limit += 100; loadActivity(); };
-$('#a-csv').onclick = () => { location.href = `/api/activity.csv?kind=${S.a.kind}&scope=${S.a.scope}`; };
+$('#a-csv').onclick = e => syncThenDownload(e.currentTarget, `/api/activity.csv?kind=${S.a.kind}&scope=${S.a.scope}`);
 $('#a-requeue').onclick = async () => {
   const ok = await confirmBox({ title: 'Retry failed emails?', body: 'Failed contacts go back to “pending” and will be tried again on the next send. People who unsubscribed or bounced are never retried.', ok: 'Put them back in the queue' }); if (!ok) return;
   try { const d = await post('/api/requeue'); toast(`${d.requeued} contact(s) re-queued`, 'ok'); loadOverview(); loadActivity(); } catch (e) { toast(e.message, 'bad'); }
 };
 setInterval(() => { if (S.page === 'activity' && !(S.send && S.send.running)) loadActivity(); }, 6000);
+
+/* ===================================================== email status */
+const ES = { data: null, group: 'unsubscribed', q: '' };
+async function loadStatus() {
+  try { ES.data = await api('/api/email_status'); renderStatus(); } catch (e) { $('#es-table').innerHTML = emptyState('alert', 'Couldn’t load email status', e.message); }
+}
+function statusRows() {
+  const g = ES.data.groups.find(x => x.key === ES.group), q = ES.q.toLowerCase();
+  return g.rows.filter(r => !q || [r.email, r.name, r.reason].join(' ').toLowerCase().includes(q));
+}
+function renderStatus() {
+  if (!ES.data) return;
+  const by = Object.fromEntries(ES.data.groups.map(g => [g.key, g]));
+  $('#es-tiles').innerHTML = [['Unsubscribed', by.unsubscribed.count, 'var(--warn)'], ['Failed to send', by.failed.count, 'var(--bad)'], ['Not sent (failed + filtered + waiting)', ES.data.not_sent_total, '']]
+    .map(([l, n, col]) => `<div class="card kpi"><div class="top">${l}</div><div class="v" style="color:${col}">${fmt(n)}</div></div>`).join('');
+  $('#es-chips').innerHTML = ES.data.groups.map(g => `<button class="chip ${ES.group === g.key ? 'on' : ''}" data-es="${g.key}">${esc(g.label)}<span class="n">${fmt(g.count)}</span></button>`).join('');
+  const rows = statusRows(), top = $('#es-table').scrollTop;
+  $('#es-table').innerHTML = rows.length ? `<table><thead><tr><th>Recipient</th><th>Reason</th><th style="width:160px">When</th></tr></thead><tbody>${rows.map(r => `<tr><td>${person(r.name, r.email)}</td><td class="det">${esc(r.reason)}</td><td class="muted">${r.at ? when(r.at) : '—'}</td></tr>`).join('')}</tbody></table>`
+    : emptyState('check', 'No addresses here', ES.q ? 'No match for your search.' : 'Nothing in this category.');
+  $('#es-table').scrollTop = top;
+}
+$('#es-chips').onclick = e => { const b = e.target.closest('[data-es]'); if (b) { ES.group = b.dataset.es; renderStatus(); } };
+$('#es-q').addEventListener('input', debounce(e => { ES.q = e.target.value; renderStatus(); }, 200));
+$('#es-csv').onclick = e => syncThenDownload(e.currentTarget, `/api/email_status.csv?group=${ES.group}`);
+$('#es-copy').onclick = async () => { if (!ES.data) return; const list = statusRows().map(r => r.email); try { await navigator.clipboard.writeText(list.join('\n')); toast(`${list.length} address(es) copied`, 'ok'); } catch (e) { toast('Couldn’t copy. Use Export CSV instead.', 'warn'); } };
+$('#es-sync').onclick = async () => { const b = $('#es-sync'); busy(b, true, 'Syncing…'); try { const d = await post('/api/sync'); toast(d.message, d.ok ? 'ok' : 'bad', 7000); } catch (e) { toast(e.message, 'bad'); } busy(b, false); loadStatus(); };
+setInterval(() => { if (S.page === 'status') loadStatus(); }, 10000);
+
+// Every download fetches the newest unsubscribes first, so the file is up to date.
+async function syncThenDownload(b, url) {
+  busy(b, true, 'Preparing…');
+  try { if (!(await post('/api/sync')).ok) throw 0; } catch (err) { toast('Couldn’t fetch the newest unsubscribes. The file shows the data saved on this computer.', 'warn', 8000); }
+  busy(b, false);
+  location.href = url;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-xlsx]'); if (b) syncThenDownload(b, '/api/email_report.xlsx');
+});
 
 /* ===================================================== replies */
 async function pollReplies() {
