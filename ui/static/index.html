@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IEPC Mailer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f6fa;--surface:#fff;--surface-2:#f8f9fc;--ink:#14181f;--ink-2:#3b4452;--muted:#6b7585;--line:#e5e8ef;--line-2:#eef0f5;
+  --accent:#4f46e5;--accent-2:#4338ca;--accent-soft:#eef0ff;
+  --ok:#16a34a;--ok-soft:#e8f7ee;--bad:#dc2626;--bad-soft:#fdecec;--warn:#d97706;--warn-soft:#fff4e0;--info:#0284c7;--info-soft:#e6f4fb;
+  --shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);--shadow-lg:0 12px 40px rgba(16,24,40,.18);
+  --radius:14px;--mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+[data-theme=dark]{
+  --bg:#0d1017;--surface:#151a23;--surface-2:#1a202b;--ink:#eef1f6;--ink-2:#c3cad6;--muted:#8b95a7;--line:#262d3a;--line-2:#1f2631;
+  --accent:#818cf8;--accent-2:#a5b0ff;--accent-soft:#1f2347;
+  --ok:#4ade80;--ok-soft:#12301f;--bad:#f87171;--bad-soft:#3a1616;--warn:#fbbf24;--warn-soft:#3a2a0d;--info:#38bdf8;--info-soft:#0e2d3d;
+  --shadow:0 1px 2px rgba(0,0,0,.4);--shadow-lg:0 12px 40px rgba(0,0,0,.6);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;vertical-align:middle}
+svg.i.sm{width:14px;height:14px}svg.i.lg{width:22px;height:22px}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+.hide{display:none!important}
+
+/* ---------- layout ---------- */
+.app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+.sidebar{position:sticky;top:0;height:100vh;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 14px}
+.brand{display:flex;align-items:center;gap:11px;padding:4px 8px 18px}
+.logo{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:grid;place-items:center;color:#fff;box-shadow:0 4px 12px rgba(99,102,241,.4)}
+.brand b{font-size:16px;letter-spacing:-.01em;display:block;line-height:1.1}
+.brand span{font-size:11.5px;color:var(--muted)}
+.nav{display:flex;flex-direction:column;gap:3px;flex:1}
+.nav button{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;background:none;border-radius:10px;color:var(--ink-2);font-weight:500;cursor:pointer;text-align:left;transition:.15s}
+.nav button:hover{background:var(--surface-2)}
+.nav button.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.nav .badge{margin-left:auto;font-size:11px;font-weight:600;min-width:20px;text-align:center;padding:1px 7px;border-radius:99px;background:var(--line);color:var(--ink-2)}
+.nav .badge.bad{background:var(--bad);color:#fff}.nav .badge.accent{background:var(--accent);color:#fff}
+.nav .live-dot{margin-left:auto;width:9px;height:9px;border-radius:50%;background:var(--accent);animation:pulse 1.4s infinite}
+.side-foot{border-top:1px solid var(--line);padding-top:14px;margin-top:10px}
+.side-quota{font-size:12px;color:var(--muted);margin-bottom:12px}
+.side-quota .row{display:flex;justify-content:space-between;margin-bottom:6px}
+.side-quota b{color:var(--ink);font-family:var(--mono)}
+.theme-btn{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:none;cursor:pointer;color:var(--ink-2);font-size:12.5px}
+.theme-btn:hover{background:var(--surface-2)}
+main{min-width:0;padding:0 32px 60px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:26px 0 20px;flex-wrap:wrap}
+.topbar h1{font-size:24px;letter-spacing:-.02em;margin:0;line-height:1.2}
+.topbar p{margin:3px 0 0;color:var(--muted)}
+.page{display:none;animation:fade .25s ease}
+.page.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;align-items:start}
+.split-wide{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+.mt{margin-top:16px}
+
+/* ---------- cards & controls ---------- */
+.card{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+.card.flush{padding:0;overflow:hidden}
+.card h3{margin:0 0 4px;font-size:15px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.card .sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.card-head h3{margin:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 16px;border-radius:10px;border:1px solid transparent;background:var(--accent);color:#fff;font-weight:600;cursor:pointer;transition:.15s;white-space:nowrap}
+.btn:hover{background:var(--accent-2)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:var(--surface);color:var(--ink-2);border-color:var(--line)}
+.btn.ghost:hover{background:var(--surface-2)}
+.btn.danger{background:var(--bad);color:#fff}.btn.danger:hover{filter:brightness(.92)}
+.btn.ok{background:var(--ok);color:#fff}
+.btn.lg{padding:13px 24px;font-size:15px;border-radius:12px}
+.btn.sm{padding:6px 11px;font-size:12.5px;border-radius:8px}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.nav button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text],input[type=email],input[type=search],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);transition:.15s}
+input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);outline:none}
+textarea{resize:vertical;line-height:1.55;min-height:220px}
+label.l{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);margin:0 0 6px}
+.field{margin-bottom:14px}
+.search{position:relative;min-width:220px}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.search input{padding-left:36px}
+.hint{font-size:12.5px;color:var(--muted)}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(99,102,241,.55)}70%{box-shadow:0 0 0 8px rgba(99,102,241,0)}100%{box-shadow:0 0 0 0 rgba(99,102,241,0)}}
+
+/* ---------- pills / chips ---------- */
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--line-2);color:var(--ink-2)}
+.pill.sent,.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.failed,.pill.bad,.pill.bounced,.pill.complained{background:var(--bad-soft);color:var(--bad)}
+.pill.retry,.pill.warn,.pill.unsubscribed{background:var(--warn-soft);color:var(--warn)}
+.pill.sending,.pill.info{background:var(--info-soft);color:var(--info)}
+.pill.sending::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--info);animation:pulse2 1s infinite}
+@keyframes pulse2{50%{opacity:.25}}
+.pill.queued,.pill.pending,.pill.skipped{background:var(--line-2);color:var(--muted)}
+.status-pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;font-weight:600;font-size:13px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+.status-pill .dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.status-pill.run{color:var(--accent)}.status-pill.run .dot{background:var(--accent);animation:pulse 1.4s infinite}
+.status-pill.ok .dot{background:var(--ok)}.status-pill.warn .dot{background:var(--warn)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border:1px solid var(--line);border-radius:99px;background:var(--surface);cursor:pointer;font-weight:500;color:var(--ink-2);font-size:13px;transition:.15s}
+.chip:hover{background:var(--surface-2)}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip .n{font-family:var(--mono);font-size:11.5px;opacity:.8}
+.seg{display:inline-flex;background:var(--line-2);border-radius:11px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:7px 14px;border-radius:9px;font-weight:600;color:var(--muted);cursor:pointer;display:inline-flex;gap:7px;align-items:center;font-size:13px}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.seg button .n{font-family:var(--mono);font-size:11.5px;padding:1px 7px;border-radius:99px;background:var(--line);color:var(--ink-2)}
+.seg button.on.good .n{background:var(--ok-soft);color:var(--ok)}.seg button.on.badc .n{background:var(--bad-soft);color:var(--bad)}
+
+/* ---------- KPI ---------- */
+.kpi{display:flex;flex-direction:column;gap:6px;cursor:default;position:relative;overflow:hidden}
+.kpi.click{cursor:pointer;transition:.15s}.kpi.click:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(16,24,40,.1)}
+.kpi .top{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12.5px;font-weight:600}
+.kpi .ico{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.kpi .ico.ok{background:var(--ok-soft);color:var(--ok)}.kpi .ico.bad{background:var(--bad-soft);color:var(--bad)}.kpi .ico.warn{background:var(--warn-soft);color:var(--warn)}.kpi .ico.info{background:var(--info-soft);color:var(--info)}
+.kpi .v{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.kpi .v small{font-size:15px;color:var(--muted);font-weight:500}
+.kpi .f{font-size:12.5px;color:var(--muted)}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#6366f1,#8b5cf6);transition:width .5s ease}
+.bar.ok>i{background:var(--ok)}.bar.warn>i{background:var(--warn)}
+.bar.tall{height:12px}
+.bar.stack{display:flex}.bar.stack>i{border-radius:0;transition:width .4s}
+
+/* ---------- hero & stepper ---------- */
+.hero{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border:0;display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.1)}
+.hero h2{margin:0 0 4px;font-size:20px;letter-spacing:-.02em}.hero p{margin:0;opacity:.9;max-width:560px}
+.hero .btn{background:#fff;color:#4338ca;position:relative;z-index:1}.hero .btn:hover{background:#eef0ff}
+.hero.good{background:linear-gradient(135deg,#15803d,#16a34a)}.hero.good .btn{color:#15803d}
+.hero.wait{background:linear-gradient(135deg,#b45309,#d97706)}.hero.wait .btn{color:#b45309}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;position:relative}
+.step{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:6px 8px;cursor:pointer;position:relative}
+.step:not(:last-child)::after{content:"";position:absolute;top:22px;left:calc(50% + 26px);right:calc(-50% + 26px);height:2px;background:var(--line)}
+.step.done:not(:last-child)::after{background:var(--ok)}
+.step .c{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:2px solid var(--line);font-weight:700;color:var(--muted);z-index:1;transition:.2s}
+.step.done .c{background:var(--ok);border-color:var(--ok);color:#fff}
+.step.cur .c{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 5px var(--accent-soft)}
+.step b{font-size:13px}.step span{font-size:12px;color:var(--muted)}
+
+/* ---------- checklist ---------- */
+.chk{display:flex;gap:12px;padding:11px 0;border-bottom:1px solid var(--line-2);align-items:flex-start}
+.chk:last-child{border-bottom:0}
+.chk .ic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;margin-top:1px}
+.chk.ok .ic{background:var(--ok-soft);color:var(--ok)}.chk.warn .ic{background:var(--warn-soft);color:var(--warn)}.chk.fail .ic{background:var(--bad-soft);color:var(--bad)}
+.chk b{display:block;font-size:13.5px}.chk span{font-size:12.5px;color:var(--muted)}
+.chk .go{margin-left:auto;align-self:center}
+
+/* ---------- tables ---------- */
+.tbl-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{position:sticky;top:0;background:var(--surface-2);text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;padding:10px 16px;border-bottom:1px solid var(--line);z-index:1}
+td{padding:11px 16px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+tbody tr:hover td{background:var(--surface-2)}
+td .em{font-family:var(--mono);font-size:12.5px;color:var(--ink-2);word-break:break-all}
+td .nm{font-weight:600}
+td.det{color:var(--muted);font-size:12.5px;max-width:340px}
+tr.flash td{animation:flash 2s ease-out}
+@keyframes flash{0%{background:var(--accent-soft)}100%{background:transparent}}
+tr.cur td{background:var(--info-soft)}
+.empty{text-align:center;padding:44px 20px;color:var(--muted)}
+.empty .big{width:56px;height:56px;border-radius:18px;background:var(--line-2);display:grid;place-items:center;margin:0 auto 12px;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:3px}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;flex-wrap:wrap}
+
+/* ---------- live send ---------- */
+.run-top{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.ring{position:relative;width:132px;height:132px;flex-shrink:0}
+.ring svg{transform:rotate(-90deg)}
+.ring .mid{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .mid b{font-size:28px;letter-spacing:-.03em;line-height:1}.ring .mid span{font-size:12px;color:var(--muted)}
+.counters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:1;min-width:190px}
+.counter{padding:14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line-2)}
+.counter b{display:block;font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+.counter span{font-size:12px;color:var(--muted);font-weight:500}
+.counter.ok b{color:var(--ok)}.counter.bad b{color:var(--bad)}.counter.warn b{color:var(--warn)}
+.counter.bump b{animation:bump .5s}
+@keyframes bump{40%{transform:scale(1.25)}}
+.now{display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:12px;background:var(--info-soft);color:var(--info);font-weight:600;margin-top:16px}
+.now.idle{background:var(--surface-2);color:var(--muted)}
+.now .em{font-family:var(--mono);font-weight:500;color:var(--ink)}
+.now .cd{margin-left:auto;font-family:var(--mono);white-space:nowrap}
+.gates{display:flex;gap:6px;margin-top:16px;flex-wrap:wrap}
+.gate{display:flex;align-items:center;gap:7px;padding:6px 11px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line-2);font-size:12.5px;font-weight:500;color:var(--muted)}
+.gate.done{background:var(--ok-soft);border-color:transparent;color:var(--ok)}
+.gate.act{background:var(--info-soft);border-color:transparent;color:var(--info)}
+.gate.err{background:var(--bad-soft);border-color:transparent;color:var(--bad)}
+.banner{padding:13px 16px;border-radius:12px;margin-top:16px;display:flex;gap:12px;align-items:flex-start;font-weight:500}
+.banner.bad{background:var(--bad-soft);color:var(--bad)}.banner.warn{background:var(--warn-soft);color:var(--warn)}.banner.ok{background:var(--ok-soft);color:var(--ok)}.banner.info{background:var(--info-soft);color:var(--info)}
+.banner b{display:block}
+.send-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:16px;align-items:start}
+.send-left{display:flex;flex-direction:column;gap:16px;min-width:0}
+.send-right{position:sticky;top:16px}
+.queue-wrap{max-height:calc(100vh - 210px);min-height:380px;overflow:auto;position:relative}
+.send-right td,.send-right th{padding:10px 12px}
+.send-right td .em{word-break:normal;overflow-wrap:anywhere}
+.why{font-size:12px;margin-top:3px;color:var(--muted)}.why.failed{color:var(--bad)}.why.retry{color:var(--warn)}
+@media (max-width:1180px){.send-grid{grid-template-columns:1fr}.send-right{position:static}.queue-wrap{max-height:520px;min-height:0}}
+.log{background:#0d1117;color:#c9d1d9;font:12px/1.65 var(--mono);padding:14px 16px;max-height:260px;overflow:auto;white-space:pre-wrap;border-radius:0 0 var(--radius) var(--radius)}
+.log .s{color:#56d364}.log .f{color:#ff7b72}.log .r{color:#e3b341}.log .x{color:#79c0ff}
+details.card>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;font-weight:600;padding:16px 20px}
+details.card{padding:0}details.card>summary::-webkit-details-marker{display:none}
+details.card[open]>summary{border-bottom:1px solid var(--line)}
+details.card .chev{margin-left:auto;transition:.2s}details.card[open] .chev{transform:rotate(180deg)}
+
+/* ---------- dropzone ---------- */
+.drop{border:2px dashed var(--line);border-radius:14px;padding:30px 20px;text-align:center;cursor:pointer;transition:.15s;background:var(--surface-2)}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop .ic{width:52px;height:52px;border-radius:16px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin:0 auto 10px}
+.drop b{display:block;font-size:15px}.drop .file{margin-top:8px;font-family:var(--mono);font-size:12.5px;color:var(--accent);font-weight:600}
+.consent{display:flex;gap:10px;align-items:flex-start;margin:14px 0;font-size:13px;color:var(--ink-2);cursor:pointer}
+.consent input{margin-top:3px;width:16px;height:16px;accent-color:var(--accent)}
+.result{margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--ok-soft);color:var(--ok)}
+.result.err{background:var(--bad-soft);color:var(--bad)}
+.result .chips{margin-top:8px}.result .pill{background:var(--surface);color:var(--ink-2)}
+
+/* ---------- invitation ---------- */
+.ph-row{display:flex;gap:8px;align-items:center;margin:8px 0 0;flex-wrap:wrap}
+.code-chip{font-family:var(--mono);font-size:12px;padding:3px 9px;border-radius:7px;background:var(--accent-soft);color:var(--accent);border:0;cursor:pointer;font-weight:600}
+.code-chip:hover{background:var(--accent);color:#fff}
+.iframe-box{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.iframe-box iframe{width:100%;height:340px;border:0;display:block;background:#fff}
+.mail-head{padding:12px 16px;background:var(--surface-2);border-bottom:1px solid var(--line);font-size:13px}
+.mail-head b{display:block;font-size:14px;margin-top:2px}
+.risk{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:99px;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.risk.low{background:var(--ok-soft);color:var(--ok)}.risk.medium{background:var(--warn-soft);color:var(--warn)}.risk.high{background:var(--bad-soft);color:var(--bad)}
+.unsaved{color:var(--warn);font-weight:600;font-size:12.5px;display:inline-flex;gap:6px;align-items:center}
+
+/* ---------- replies ---------- */
+.reply{display:flex;gap:14px;padding:15px 20px;border-bottom:1px solid var(--line-2);cursor:pointer;transition:.15s}
+.reply:hover{background:var(--surface-2)}
+.avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;flex-shrink:0;color:#fff}
+.reply .main{flex:1;min-width:0}
+.reply .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.reply .who{font-weight:600}.reply .when{font-size:12px;color:var(--muted);white-space:nowrap}
+.reply .em{font-size:12px;color:var(--muted);font-family:var(--mono)}
+.reply .subj{font-weight:500;margin-top:3px}
+.reply .snip{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.reply .full{display:none;margin-top:10px;padding:14px;background:var(--surface-2);border-radius:10px;white-space:pre-wrap;font-size:13.5px;line-height:1.6}
+.reply.open .full{display:block}.reply.open .snip{display:none}
+.reply.unread .who::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-left:8px}
+.reply.fresh{animation:flash 2.5s}
+
+/* ---------- safety ---------- */
+.sched{display:flex;align-items:flex-end;gap:5px;height:90px;margin-top:10px}
+.sched div{flex:1;background:var(--line);border-radius:5px 5px 0 0;position:relative;min-height:6px}
+.sched div.past{background:var(--accent)}.sched div.now{background:var(--ok)}
+.sched div span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10px;color:var(--muted);font-family:var(--mono);margin-bottom:2px}
+.stat-tile{padding:16px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line-2)}
+.stat-tile b{display:block;font-size:24px;letter-spacing:-.02em;font-weight:700}.stat-tile span{font-size:12.5px;color:var(--muted)}
+
+/* ---------- toasts / modal ---------- */
+#toasts{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:10px;z-index:100;max-width:380px}
+.toast{display:flex;gap:11px;align-items:flex-start;padding:13px 16px;border-radius:12px;background:var(--ink);color:var(--bg);box-shadow:var(--shadow-lg);animation:slide .3s ease;font-weight:500}
+.toast.ok svg{color:#4ade80}.toast.bad svg{color:#f87171}.toast.warn svg{color:#fbbf24}.toast.info svg{color:#7dd3fc}
+@keyframes slide{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+.modal-bg{position:fixed;inset:0;background:rgba(10,14,22,.55);backdrop-filter:blur(3px);display:grid;place-items:center;z-index:90;padding:20px;animation:fade .15s}
+.modal{background:var(--surface);border-radius:18px;padding:26px;max-width:460px;width:100%;box-shadow:var(--shadow-lg)}
+.modal h3{margin:0 0 8px;font-size:18px}.modal p{margin:0 0 20px;color:var(--ink-2)}
+.modal .row{display:flex;gap:10px;justify-content:flex-end}
+
+@media (max-width:1180px){.g5{grid-template-columns:repeat(3,1fr)}.split,.split-wide{grid-template-columns:1fr}}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .sidebar{position:fixed;bottom:0;top:auto;left:0;right:0;height:auto;flex-direction:row;padding:6px;z-index:50;border-right:0;border-top:1px solid var(--line)}
+  .brand,.side-foot{display:none}
+  .nav{flex-direction:row;justify-content:space-around;gap:0}
+  .nav button{flex-direction:column;gap:3px;padding:7px 4px;font-size:10.5px;text-align:center;justify-content:center;align-items:center;width:auto;flex:1}
+  .nav .badge,.nav .live-dot{position:absolute;top:3px;left:calc(50% + 6px);margin:0;min-width:16px;padding:0 4px;font-size:10px}
+  .nav .live-dot{width:8px;height:8px;min-width:8px;padding:0}
+  .nav button{position:relative;min-width:0}
+  .nav button span:not(.badge){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  main{padding:0 16px 96px}
+  .g4,.g3,.g2,.g5{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .steps{grid-template-columns:repeat(2,1fr);row-gap:18px}.step::after{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><div class="logo" id="logo"></div><div><b>IEPC Mailer</b><span>Invitations &amp; replies</span></div></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot">
+      <div class="side-quota"><div class="row"><span>Sent today</span><b id="sq-num">0 / 250</b></div><div class="bar"><i id="sq-bar" style="width:0"></i></div></div>
+      <button class="theme-btn" id="theme-btn"></button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div><h1 id="page-title">Dashboard</h1><p id="page-sub"></p></div>
+      <div id="top-actions" style="display:flex;gap:10px;align-items:center"><span class="status-pill" id="status-pill"><span class="dot"></span><span>Loading…</span></span></div>
+    </div>
+
+    <!-- ================= DASHBOARD ================= -->
+    <section class="page" id="page-dashboard">
+      <div class="card hero" id="hero"></div>
+      <div class="grid g5 mt" id="kpis"></div>
+      <div class="split mt">
+        <div class="card"><h3>Your 4-step workflow</h3><p class="sub">Follow the steps left to right. Click any step to jump to it.</p><div class="steps" id="steps"></div></div>
+        <div class="card"><h3>Ready to send?</h3><p class="sub">Everything below must be green before the Send button unlocks.</p><div id="ready-list"></div></div>
+      </div>
+      <div class="card flush mt">
+        <div class="card-head"><h3><svg class="i"><use href="#i-activity"/></svg>Latest email activity <span class="pill info" id="dash-live" style="margin-left:6px">Live</span></h3><button class="btn ghost sm" data-go="activity">View all</button></div>
+        <div class="tbl-wrap" id="dash-feed"></div>
+      </div>
+    </section>
+
+    <!-- ================= CONTACTS ================= -->
+    <section class="page" id="page-contacts">
+      <div class="split">
+        <div class="card">
+          <h3><svg class="i"><use href="#i-upload"/></svg>Upload contact list</h3>
+          <p class="sub">Excel (.xlsx) or CSV with a column called “email” (and optionally “name”). Duplicates, bad addresses and risky ones are removed automatically.</p>
+          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a contact file">
+            <div class="ic"><svg class="i lg"><use href="#i-upload"/></svg></div>
+            <b>Drop your file here or click to browse</b>
+            <span class="hint">.xlsx or .csv</span>
+            <div class="file" id="drop-file"></div>
+          </div>
+          <input type="file" id="file-input" accept=".xlsx,.csv" class="hide">
+          <label class="consent"><input type="checkbox" id="consent"><span>I confirm these people gave us their address or expect to hear from us (members, registrants, past attendees…). Emailing strangers is the #1 cause of spam complaints.</span></label>
+          <button class="btn" id="upload-btn" disabled><svg class="i"><use href="#i-upload"/></svg>Upload &amp; clean list</button>
+          <div id="upload-result"></div>
+          <p class="hint" style="margin-top:12px">Re-uploading the same file is safe — people already in the list are skipped, so nobody is emailed twice.</p>
+        </div>
+        <div class="card">
+          <h3>Your list at a glance</h3><p class="sub">Click a number to filter the table.</p>
+          <div class="grid g3" id="contact-stats"></div>
+          <div class="mt hint">A long list is sent in daily chunks of up to <b id="lim-hint">250</b> emails. The rest stay “pending” and go out on the following days automatically.</div>
+        </div>
+      </div>
+      <div class="card flush mt">
+        <div class="card-head">
+          <div class="chips" id="contact-chips"></div>
+          <div class="search"><svg class="i sm"><use href="#i-search"/></svg><input type="search" id="contact-q" placeholder="Search name or email"></div>
+        </div>
+        <div class="tbl-wrap" id="contact-table"></div>
+        <div class="pager" id="contact-pager"></div>
+      </div>
+      <details class="card mt" id="removed-box">
+        <summary><svg class="i"><use href="#i-x"/></svg>Removed during upload <span class="muted" id="removed-count" style="font-weight:400"></span><svg class="i chev"><use href="#i-chev"/></svg></summary>
+        <div class="tbl-wrap" id="removed-table" style="max-height:340px"></div>
+      </details>
+    </section>
+
+    <!-- ================= INVITATION ================= -->
+    <section class="page" id="page-invitation">
+      <div class="split">
+        <div class="card">
+          <h3><svg class="i"><use href="#i-file"/></svg>Write your invitation</h3>
+          <p class="sub">The preview and spam check on the right update as you type.</p>
+          <div class="field"><label class="l" for="inv-subject">Subject line</label><input type="text" id="inv-subject" autocomplete="off"></div>
+          <div class="field">
+            <label class="l" for="inv-body">Message</label>
+            <textarea id="inv-body" rows="12"></textarea>
+            <div class="ph-row"><span class="hint">Insert:</span><button class="code-chip" data-ph="{first_name}">{first_name}</button><button class="code-chip" data-ph="{name}">{name}</button><span class="hint" id="inv-count" style="margin-left:auto"></span></div>
+            <p class="hint" style="margin-top:8px">Plain text works best. Don’t write an unsubscribe line — a working link and your postal address are added for you.</p>
+          </div>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+            <button class="btn" id="inv-save" disabled><svg class="i"><use href="#i-check"/></svg>Save invitation</button>
+            <span class="unsaved hide" id="inv-unsaved"><svg class="i sm"><use href="#i-alert"/></svg>Unsaved changes</span>
+            <span class="pill ok hide" id="inv-saved-pill"><svg class="i sm"><use href="#i-check"/></svg>Saved</span>
+          </div>
+          <div style="border-top:1px solid var(--line);margin-top:22px;padding-top:18px">
+            <h3><svg class="i"><use href="#i-mail"/></svg>Send a test to yourself</h3>
+            <p class="sub">Required before the first real send — and again whenever the wording changes.</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap"><input type="email" id="test-to" placeholder="you@example.com" style="flex:1;min-width:200px"><button class="btn ghost" id="test-btn"><svg class="i"><use href="#i-send"/></svg>Send test</button></div>
+            <div id="test-status" style="margin-top:12px"></div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="card flush">
+            <div class="card-head"><h3>Preview</h3><div class="seg" id="prev-seg"><button class="on" data-v="html">Email</button><button data-v="text">Plain text</button></div></div>
+            <div class="mail-head"><span class="muted">Subject for “Alex Sample”</span><b id="prev-subject"></b></div>
+            <div class="iframe-box" style="border:0;border-radius:0"><iframe id="prev-frame" title="Email preview" sandbox></iframe></div>
+            <pre id="prev-text" class="hide mono" style="margin:0;padding:16px;white-space:pre-wrap;font-size:12.5px;height:340px;overflow:auto;background:var(--surface-2)"></pre>
+          </div>
+          <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3 style="margin:0"><svg class="i"><use href="#i-shield"/></svg>Spam checklist</h3><span class="risk low" id="risk">low</span></div><div id="spam-list"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SEND LIVE ================= -->
+    <section class="page" id="page-send">
+      <div class="send-grid">
+        <div class="send-left">
+          <div class="card" id="run-card">
+            <div class="run-top">
+              <div class="ring" id="ring"></div>
+              <div class="counters" id="counters"></div>
+            </div>
+            <div class="bar tall mt" title="This run"><i id="run-bar" style="width:0"></i></div>
+            <div style="display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:12.5px;margin-top:6px"><span id="run-line">Waiting to start</span><span id="run-eta"></span></div>
+            <div class="now idle" id="now"></div>
+            <div class="gates" id="gates"></div>
+            <div id="run-banner"></div>
+            <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap;align-items:center">
+              <button class="btn lg" id="send-btn"><svg class="i"><use href="#i-play"/></svg>Send now</button>
+              <button class="btn lg danger hide" id="stop-btn"><svg class="i"><use href="#i-stop"/></svg>Stop sending</button>
+              <span class="hint" id="send-hint"></span>
+            </div>
+          </div>
+          <details class="card" id="ready-det">
+            <summary><svg class="i"><use href="#i-shield"/></svg>Pre-send checklist <span class="pill" id="ready-sum"></span><svg class="i chev"><use href="#i-chev"/></svg></summary>
+            <div style="padding:6px 20px 16px"><div id="ready-list-2"></div>
+              <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:14px" class="hint" id="pace-note"></div></div>
+          </details>
+          <details class="card"><summary><svg class="i"><use href="#i-terminal"/></svg>Technical log<svg class="i chev"><use href="#i-chev"/></svg></summary><div class="log" id="send-log">Nothing yet.</div></details>
+        </div>
+
+        <div class="card flush send-right">
+          <div class="card-head">
+            <h3><svg class="i"><use href="#i-list"/></svg>Live recipients <span class="pill info" id="queue-live">Live</span></h3>
+            <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="follow" checked style="accent-color:var(--accent)">Follow current</label>
+          </div>
+          <div style="padding:10px 16px;border-bottom:1px solid var(--line)"><div class="seg" id="queue-seg"><button class="on" data-f="all">All <span class="n" id="qn-all">0</span></button><button data-f="sent" class="good">Sent <span class="n" id="qn-sent">0</span></button><button data-f="notsent" class="badc">Not sent <span class="n" id="qn-notsent">0</span></button><button data-f="queued">Waiting <span class="n" id="qn-queued">0</span></button></div></div>
+          <div class="queue-wrap" id="queue-wrap">
+            <table><thead><tr><th style="width:118px">Status</th><th>Recipient</th><th style="width:78px">Time</th></tr></thead><tbody id="queue-body"></tbody></table>
+            <div class="empty hide" id="queue-empty"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ACTIVITY ================= -->
+    <section class="page" id="page-activity">
+      <div class="grid g3">
+        <div class="card kpi click" data-akind="all"><div class="top">Attempts <span class="ico"><svg class="i"><use href="#i-mail"/></svg></span></div><div class="v" id="ak-all">0</div><div class="f" id="ak-all-f"></div></div>
+        <div class="card kpi click" data-akind="sent"><div class="top">Sent <span class="ico ok"><svg class="i"><use href="#i-check"/></svg></span></div><div class="v" id="ak-sent" style="color:var(--ok)">0</div><div class="f">Accepted by Brevo for delivery</div></div>
+        <div class="card kpi click" data-akind="notsent"><div class="top">Not sent <span class="ico bad"><svg class="i"><use href="#i-x"/></svg></span></div><div class="v" id="ak-bad" style="color:var(--bad)">0</div><div class="f" id="ak-bad-f"></div></div>
+      </div>
+      <div class="card flush mt">
+        <div class="card-head">
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+            <div class="seg" id="a-kind"><button data-k="all" class="on">All</button><button data-k="sent" class="good">✓ Sent</button><button data-k="notsent" class="badc">✕ Not sent</button></div>
+            <div class="seg" id="a-scope"><button data-s="today" class="on">Today</button><button data-s="all">All time</button></div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <span class="pill info" id="act-live">Live</span>
+            <div class="search"><svg class="i sm"><use href="#i-search"/></svg><input type="search" id="a-q" placeholder="Search name or email"></div>
+            <button class="btn ghost sm" id="a-csv"><svg class="i sm"><use href="#i-download"/></svg>Export CSV</button>
+            <button class="btn ghost sm hide" id="a-requeue"><svg class="i sm"><use href="#i-refresh"/></svg>Retry failed</button>
+          </div>
+        </div>
+        <div id="a-sub" style="padding:10px 20px;border-bottom:1px solid var(--line);display:none"><div class="chips" id="a-subchips"></div></div>
+        <div class="tbl-wrap" id="a-table"></div>
+        <div class="pager"><span id="a-info"></span><button class="btn ghost sm hide" id="a-more">Show more</button></div>
+      </div>
+    </section>
+
+    <!-- ================= REPLIES ================= -->
+    <section class="page" id="page-replies">
+      <div class="card flush">
+        <div class="card-head">
+          <h3><svg class="i"><use href="#i-inbox"/></svg>Replies <span class="pill accent hide" id="unread-pill" style="background:var(--accent);color:#fff"></span></h3>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="pill" id="conn-pill">Connecting…</span><div class="search"><svg class="i sm"><use href="#i-search"/></svg><input type="search" id="r-q" placeholder="Search replies"></div></div>
+        </div>
+        <div id="reply-banner" class="hide" style="padding:12px 20px;background:var(--warn-soft);color:var(--warn);font-weight:500">Can’t reach the reply service right now — showing the last replies we saw. Free servers on Render can take about a minute to wake up.</div>
+        <div id="reply-list"></div>
+        <div class="pager"><span id="reply-info"></span><button class="btn ghost sm hide" id="reply-more">Show more</button></div>
+      </div>
+    </section>
+
+    <!-- ================= SAFETY ================= -->
+    <section class="page" id="page-safety">
+      <div class="split">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0"><svg class="i"><use href="#i-shield"/></svg>Domain authentication</h3><button class="btn ghost sm" id="dns-btn"><svg class="i sm"><use href="#i-refresh"/></svg>Check my domain</button></div>
+          <p class="sub" style="margin-top:4px">The #1 reason mail lands in spam. All three should be green.</p>
+          <div id="dns-list"></div><p class="hint" id="dns-when"></p>
+        </div>
+        <div class="card">
+          <h3><svg class="i"><use href="#i-gauge"/></svg>Daily limit &amp; warm-up</h3>
+          <p class="sub">Brevo’s free plan allows 300 a day. This app is capped at <b id="cap-lim">250</b> to leave room for tests and retries.</p>
+          <div id="warm-info"></div><div class="sched" id="sched"></div>
+        </div>
+      </div>
+      <div class="split mt">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Never-email-again list</h3><button class="btn ghost sm" id="sync-btn"><svg class="i sm"><use href="#i-refresh"/></svg>Refresh now</button></div>
+          <p class="sub" style="margin-top:4px" id="sync-line"></p>
+          <div class="grid g3" id="sup-tiles"></div>
+        </div>
+        <div class="card">
+          <h3>Delivery stats <span class="muted" style="font-weight:400">· last 30 days</span></h3>
+          <p class="sub">Straight from Brevo.</p>
+          <div id="live-stats"><p class="hint">Loading…</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<div id="modal-root"></div>
+
+<!-- icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></symbol>
+<symbol id="i-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+<symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></symbol>
+</defs></svg>
+
+<script>
+/* ===================================================== helpers */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ic = (n, c = '') => `<svg class="i ${c}"><use href="#i-${n}"/></svg>`;
+const fmt = n => Number(n || 0).toLocaleString();
+async function api(path, opts) {
+  let r;
+  try { r = await fetch(path, opts); } catch (e) { throw new Error('Cannot reach the app. Is it still running?'); }
+  let d = null; try { d = await r.json(); } catch (e) {}
+  if (!r.ok) { const e = new Error((d && (d.message || (typeof d.detail === 'string' ? d.detail : ''))) || `Request failed (${r.status})`); e.data = d; throw e; }
+  return d;
+}
+const post = (p, body) => api(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+const debounce = (fn, ms = 350) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+function toast(msg, kind = 'info', ms = 5000) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.innerHTML = ic(kind === 'ok' ? 'check' : kind === 'bad' ? 'x' : kind === 'warn' ? 'alert' : 'info') + `<div>${esc(msg)}</div>`;
+  $('#toasts').appendChild(el);
+  setTimeout(() => { el.style.opacity = 0; el.style.transition = '.3s'; setTimeout(() => el.remove(), 300); }, ms);
+}
+function confirmBox({ title, body, ok = 'Confirm', danger = false }) {
+  return new Promise(res => {
+    const root = $('#modal-root');
+    root.innerHTML = `<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${body}</p><div class="row"><button class="btn ghost" id="m-no">Cancel</button><button class="btn ${danger ? 'danger' : ''}" id="m-yes">${esc(ok)}</button></div></div></div>`;
+    const done = v => { root.innerHTML = ''; document.removeEventListener('keydown', key); res(v); };
+    const key = e => { if (e.key === 'Escape') done(false); };
+    document.addEventListener('keydown', key);
+    $('#m-no').onclick = () => done(false); $('#m-yes').onclick = () => done(true); $('#m-yes').focus();
+    $('.modal-bg').onclick = e => { if (e.target.classList.contains('modal-bg')) done(false); };
+  });
+}
+const busy = (btn, on, label) => { if (!btn) return; if (on) { btn.dataset.h = btn.innerHTML; btn.disabled = true; btn.innerHTML = `${ic('loader', 'spin')}${label || 'Working…'}`; } else { btn.innerHTML = btn.dataset.h || btn.innerHTML; btn.disabled = false; } };
+function dur(sec) { sec = Math.max(0, Math.round(sec)); const m = Math.floor(sec / 60), s = sec % 60; return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : m ? `${m}m ${String(s).padStart(2, '0')}s` : `${s}s`; }
+function parseTs(s) { if (!s) return null; if (/[zZ]|[+-]\d\d:?\d\d$/.test(s)) return new Date(s); if (s.includes(' ') && !s.includes('T')) return new Date(s.replace(' ', 'T') + 'Z'); return new Date(s); }
+function when(s) { const d = parseTs(s); if (!d || isNaN(d)) return ''; const now = new Date(); const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); return d.toDateString() === now.toDateString() ? t : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + t; }
+function rel(iso) { const d = parseTs(iso); if (!d || isNaN(d)) return ''; const s = Math.round((Date.now() - d) / 1000); if (s < 30) return 'just now'; if (s < 3600) return Math.max(1, Math.round(s / 60)) + 'm ago'; if (s < 86400) return Math.round(s / 3600) + 'h ago'; return Math.round(s / 86400) + 'd ago'; }
+const LABEL = { sent: 'Sent', failed: 'Failed', retry: 'Retry later', skipped: 'Skipped', queued: 'Waiting', sending: 'Sending', pending: 'Pending', unsubscribed: 'Unsubscribed', bounced: 'Bounced', complained: 'Complained' };
+const pill = s => `<span class="pill ${s}">${s === 'sent' ? ic('check', 'sm') : s === 'failed' ? ic('x', 'sm') : s === 'retry' ? ic('clock', 'sm') : ''}${LABEL[s] || esc(s)}</span>`;
+const person = (n, e) => `${n ? `<div class="nm">${esc(n)}</div>` : ''}<div class="em">${esc(e)}</div>`;
+function emptyState(icon, title, text) { return `<div class="empty"><div class="big">${ic(icon, 'lg')}</div><b>${esc(title)}</b>${esc(text)}</div>`; }
+function ring(pct, size = 150, stroke = 13, color = 'url(#rg)') {
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r, off = c * (1 - Math.min(1, Math.max(0, pct)));
+  return `<svg width="${size}" height="${size}"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${stroke}"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" style="transition:stroke-dashoffset .6s ease"/></svg>`;
+}
+const AV = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#14b8a6', '#ef4444'];
+const avColor = s => AV[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % AV.length];
+const initials = (n, e) => { const s = (n || '').trim() || e || '?'; const p = s.split(/\s+/); return (p.length > 1 ? p[0][0] + p[1][0] : s.slice(0, 2)).toUpperCase(); };
+
+/* ===================================================== state */
+const S = { ov: null, send: null, skew: 0, page: 'dashboard', prevRunning: null,
+  c: { status: 'all', q: '', page: 0, per: 25 }, a: { kind: 'all', scope: 'today', q: '', limit: 50, lastId: 0, first: true, sub: '' },
+  inv: { dirty: false, loaded: false, view: 'html', saved: null }, replies: [], repliesShown: 25, rq: '', known: new Set(), firstReplies: true, qFilter: 'all',
+  tab: null };
+const PAGES = {
+  dashboard: { t: 'Dashboard', s: 'Your daily mailing at a glance', i: 'home' },
+  contacts: { t: 'Contacts', s: 'Upload and manage who you email', i: 'users' },
+  invitation: { t: 'Invitation', s: 'Write, preview and test your email', i: 'file' },
+  send: { t: 'Send live', s: 'Watch every email go out in real time', i: 'send' },
+  activity: { t: 'Sent & not sent', s: 'A live record of every email attempt', i: 'activity' },
+  replies: { t: 'Replies', s: 'Answers from your contacts, as they arrive', i: 'inbox' },
+  safety: { t: 'Safety', s: 'Keep your domain out of the spam folder', i: 'shield' },
+};
+
+/* ===================================================== navigation */
+function buildNav() {
+  $('#nav').innerHTML = Object.entries(PAGES).map(([k, p]) => `<button data-go="${k}" id="nav-${k}">${ic(p.i)}<span>${p.t}</span><span class="badge hide" id="nb-${k}"></span></button>`).join('');
+  $('#logo').innerHTML = ic('mail', 'lg');
+}
+function go(p) { if (location.hash !== '#' + p) location.hash = p; else route(); }
+function route() {
+  const p = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'dashboard';
+  S.page = p;
+  $$('.page').forEach(el => el.classList.toggle('active', el.id === 'page-' + p));
+  $$('.nav button').forEach(b => b.classList.toggle('active', b.dataset.go === p));
+  $('#page-title').textContent = PAGES[p].t; $('#page-sub').textContent = PAGES[p].s;
+  document.title = PAGES[p].t + ' · IEPC Mailer';
+  ({ dashboard: refreshAll, contacts: () => { loadContacts(); loadRemoved(); }, invitation: loadInvitation, send: () => { renderSend(); loadUpNext(); }, activity: loadActivity, replies: pollReplies, safety: loadSafety }[p] || (() => {}))();
+  window.scrollTo(0, 0);
+}
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); go(g.dataset.go); } });
+window.addEventListener('hashchange', route);
+
+/* ===================================================== overview / dashboard */
+async function loadOverview() {
+  try { S.ov = await api('/api/overview'); } catch (e) { return; }
+  renderGlobal(); if (S.page === 'dashboard') renderDashboard(); if (S.page === 'send') renderReady('ready-list-2');
+  if (S.page === 'safety') renderSafetyStatic();
+}
+function refreshAll() { loadOverview(); loadFeed(); }
+function renderGlobal() {
+  const o = S.ov; if (!o) return;
+  const p = (S.send && S.send.plan) || o.plan, pct = p.cap ? Math.min(100, Math.round(p.sent_today / p.cap * 100)) : 0;
+  $('#sq-num').textContent = `${p.sent_today} / ${p.cap}`; $('#sq-bar').style.width = pct + '%';
+  const setB = (k, txt, cls) => { const b = $('#nb-' + k); if (!b) return; b.textContent = txt; b.className = 'badge ' + (cls || '') + (txt ? '' : ' hide'); };
+  setB('contacts', o.counts.pending ? fmt(o.counts.pending) : '', '');
+  setB('activity', o.today.notsent ? o.today.notsent : '', 'bad');
+  const unread = S.replies.filter(r => !r.is_read).length; setB('replies', unread || '', 'accent');
+  const sb = $('#nb-send'); const run = S.send && S.send.running;
+  if (sb) { sb.className = run ? 'live-dot' : 'badge hide'; sb.textContent = ''; }
+  const pillEl = $('#status-pill'); let cls = 'ok', txt = 'Ready to send';
+  if (run) { cls = 'run'; txt = `Sending live · ${S.send.done}/${S.send.total}`; }
+  else if (!o.ready.ok) { cls = 'warn'; txt = 'Setup needed'; }
+  else if (p.remaining <= 0) { cls = 'warn'; txt = 'Daily cap reached'; }
+  pillEl.className = 'status-pill ' + cls; pillEl.lastElementChild.textContent = txt;
+}
+function nextStep() {
+  const o = S.ov, run = S.send && S.send.running, p = o.plan;
+  if (run) return { cls: '', h: 'Sending is in progress', t: `${S.send.done} of ${S.send.total} done. Watch every email go out live.`, b: 'Watch live', go: 'send' };
+  const st = Object.fromEntries(o.steps.map(s => [s.key, s]));
+  if (!st.upload.done) return { cls: '', h: 'Start by uploading your contacts', t: 'Drop in an Excel or CSV file with an “email” column. We clean it for you.', b: 'Upload contacts', go: 'contacts' };
+  if (!st.invite.done) return { cls: '', h: 'Now write your invitation', t: 'Keep it short and personal. You’ll see a live preview and spam check.', b: 'Write invitation', go: 'invitation' };
+  if (!st.test.done) return { cls: '', h: 'Send yourself a test email', t: 'This confirms the exact wording looks right and lands in your inbox.', b: 'Send a test', go: 'invitation' };
+  const bad = o.ready.items.find(i => i.status === 'fail');
+  if (bad) return { cls: 'wait', h: 'One thing to fix before sending', t: `${bad.label}: ${bad.detail}`, b: 'Show me', go: bad.label.startsWith('Domain') || bad.label.startsWith('Unsub') ? 'safety' : bad.label.startsWith('Contacts') ? 'contacts' : 'invitation' };
+  if (p.remaining <= 0) return { cls: 'wait', h: `Today’s limit of ${p.cap} is reached`, t: 'Sending resumes automatically tomorrow where it left off. Nobody is emailed twice.', b: 'See what was sent', go: 'activity' };
+  const n = Math.min(p.remaining, o.counts.pending || 0);
+  return { cls: 'good', h: `Ready — ${fmt(n)} emails can go out today`, t: `Daily limit ${p.cap}, ${p.sent_today} already sent. Emails are sent one at a time at a natural pace.`, b: 'Go to Send', go: 'send' };
+}
+function renderDashboard() {
+  const o = S.ov; if (!o) return; const p = o.plan, c = o.counts;
+  const ns = nextStep();
+  $('#hero').className = 'card hero ' + ns.cls;
+  $('#hero').innerHTML = `<div style="position:relative;z-index:1"><h2>${esc(ns.h)}</h2><p>${esc(ns.t)}</p></div><button class="btn lg" data-go="${ns.go}">${esc(ns.b)}${ic('arrow')}</button>`;
+  const pct = p.cap ? Math.round(p.sent_today / p.cap * 100) : 0;
+  const unread = S.replies.filter(r => !r.is_read).length;
+  $('#kpis').innerHTML = `
+    <div class="card kpi"><div class="top">Sent today<span class="ico">${ic('send')}</span></div><div class="v">${p.sent_today}<small> / ${p.cap}</small></div><div class="bar ${pct >= 100 ? 'warn' : ''}"><i style="width:${pct}%"></i></div><div class="f">${p.remaining} left today · max ${p.limit}/day</div></div>
+    <div class="card kpi click" data-go="contacts"><div class="top">Waiting to send<span class="ico info">${ic('clock')}</span></div><div class="v">${fmt(c.pending || 0)}</div><div class="f">${c.pending ? `About ${Math.ceil(c.pending / Math.max(1, p.limit))} day(s) at ${p.limit}/day` : 'Nobody in the queue'}</div></div>
+    <div class="card kpi click" data-akind-go="sent"><div class="top">Sent in total<span class="ico ok">${ic('check')}</span></div><div class="v" style="color:var(--ok)">${fmt(o.alltime.sent)}</div><div class="f">${o.today.sent} today</div></div>
+    <div class="card kpi click" data-akind-go="notsent"><div class="top">Not sent<span class="ico bad">${ic('x')}</span></div><div class="v" style="color:${o.alltime.notsent ? 'var(--bad)' : 'inherit'}">${fmt(o.alltime.notsent)}</div><div class="f">${o.today.notsent ? o.today.notsent + ' today — click to see why' : 'Nothing failed'}</div></div>
+    <div class="card kpi click" data-go="replies"><div class="top">New replies<span class="ico warn">${ic('inbox')}</span></div><div class="v">${unread}</div><div class="f">${S.replies.length} replies total</div></div>`;
+  $('#steps').innerHTML = o.steps.map((s, i) => {
+    const firstOpen = o.steps.findIndex(x => !x.done);
+    return `<div class="step ${s.done ? 'done' : i === firstOpen ? 'cur' : ''}" data-go="${['contacts', 'invitation', 'invitation', 'send'][i]}"><div class="c">${s.done ? ic('check') : i + 1}</div><b>${esc(s.label)}</b><span>${esc(s.detail)}</span></div>`;
+  }).join('');
+  renderReady('ready-list');
+}
+document.addEventListener('click', e => { const k = e.target.closest('[data-akind-go]'); if (k) { S.a.kind = k.dataset.akindGo; S.a.scope = 'all'; go('activity'); } });
+function readyGo(label) { return /Domain|Unsub/.test(label) ? 'safety' : /Contacts/.test(label) ? 'contacts' : /Settings/.test(label) ? '' : 'invitation'; }
+function renderReady(id) {
+  const o = S.ov; if (!o || !$('#' + id)) return;
+  $('#' + id).innerHTML = o.ready.items.map(i => {
+    const g = readyGo(i.label);
+    return `<div class="chk ${i.status}"><div class="ic">${ic(i.status === 'ok' ? 'check' : i.status === 'warn' ? 'alert' : 'x', 'sm')}</div><div><b>${esc(i.label)}</b><span>${esc(i.detail)}</span></div>${i.status !== 'ok' && g ? `<button class="btn ghost sm go" data-go="${g}">Fix</button>` : ''}</div>`;
+  }).join('');
+}
+function feedRows(rows, lastId, withTime = true) {
+  if (!rows.length) return emptyState('mail', 'No emails yet', 'Once you start sending, every email appears here instantly.');
+  return `<table><thead><tr><th style="width:130px">Status</th><th>Recipient</th><th>Details</th><th style="width:120px">${withTime ? 'Time' : ''}</th></tr></thead><tbody>${rows.map(r => `<tr data-id="${r.id}" class="${lastId !== null && r.id > lastId ? 'flash' : ''}"><td>${pill(r.status)}</td><td>${person(r.name, r.email)}</td><td class="det">${esc(r.detail)}</td><td class="muted">${when(r.ts)}</td></tr>`).join('')}</tbody></table>`;
+}
+async function loadFeed() {
+  try { const d = await api('/api/activity?limit=8&scope=all'); $('#dash-feed').innerHTML = feedRows(d.rows, S.feedLast === undefined ? null : S.feedLast); if (d.rows.length) S.feedLast = Math.max(S.feedLast || 0, ...d.rows.map(r => r.id)); else S.feedLast = 0; } catch (e) {}
+}
+
+/* ===================================================== contacts */
+const CSTAT = [['all', 'All'], ['pending', 'Pending'], ['sent', 'Sent'], ['failed', 'Failed'], ['unsubscribed', 'Unsubscribed'], ['bounced', 'Bounced'], ['complained', 'Complained']];
+async function loadContacts() {
+  const c = S.c;
+  try {
+    const d = await api(`/api/contacts?status=${c.status}&q=${encodeURIComponent(c.q)}&limit=${c.per}&offset=${c.page * c.per}`);
+    const cnt = d.counts, total = Object.values(cnt).reduce((a, b) => a + b, 0);
+    $('#contact-chips').innerHTML = CSTAT.map(([k, l]) => `<button class="chip ${c.status === k ? 'on' : ''}" data-cs="${k}">${l}<span class="n">${fmt(k === 'all' ? total : cnt[k] || 0)}</span></button>`).join('');
+    $('#contact-stats').innerHTML = [['pending', 'Pending', ''], ['sent', 'Sent', 'var(--ok)'], ['failed', 'Failed', 'var(--bad)']].map(([k, l, col]) => `<div class="stat-tile" style="cursor:pointer" data-cs="${k}"><b style="color:${col}">${fmt(cnt[k] || 0)}</b><span>${l}</span></div>`).join('');
+    $('#contact-table').innerHTML = d.rows.length ? `<table><thead><tr><th>Recipient</th><th style="width:140px">Status</th><th>Note</th><th style="width:150px">Last update</th></tr></thead><tbody>${d.rows.map(r => `<tr><td>${person(r.name, r.email)}</td><td>${pill(r.status)}</td><td class="det">${esc(r.last_error || (r.attempts ? r.attempts + ' attempt(s)' : ''))}</td><td class="muted">${r.sent_at ? when(r.sent_at) : '—'}</td></tr>`).join('')}</tbody></table>`
+      : emptyState('users', total ? 'No contacts match' : 'No contacts yet', total ? 'Try a different filter or search.' : 'Upload a list above to get started.');
+    const pages = Math.max(1, Math.ceil(d.total / c.per));
+    $('#contact-pager').innerHTML = `<span>${d.total ? `${c.page * c.per + 1}–${Math.min(d.total, (c.page + 1) * c.per)} of ${fmt(d.total)}` : '0 results'}</span><div style="display:flex;gap:8px;align-items:center"><button class="btn ghost sm" id="cp-prev" ${c.page <= 0 ? 'disabled' : ''}>Previous</button><span>Page ${c.page + 1} / ${pages}</span><button class="btn ghost sm" id="cp-next" ${c.page + 1 >= pages ? 'disabled' : ''}>Next</button></div>`;
+    $('#cp-prev').onclick = () => { c.page--; loadContacts(); }; $('#cp-next').onclick = () => { c.page++; loadContacts(); };
+  } catch (e) { $('#contact-table').innerHTML = emptyState('alert', 'Couldn’t load contacts', e.message); }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-cs]'); if (b) { S.c.status = b.dataset.cs; S.c.page = 0; loadContacts(); } });
+$('#contact-q').addEventListener('input', debounce(e => { S.c.q = e.target.value; S.c.page = 0; loadContacts(); }));
+async function loadRemoved() {
+  try {
+    const d = await api('/api/removed?limit=200'); $('#removed-count').textContent = d.rows.length ? `· ${d.rows.length} most recent` : '';
+    $('#removed-table').innerHTML = d.rows.length ? `<table><thead><tr><th>Email</th><th>Reason</th><th>When</th></tr></thead><tbody>${d.rows.map(r => `<tr><td class="em mono">${esc(r.email)}</td><td><span class="pill ${/invalid|no mail/.test(r.reason) ? 'bad' : /role|suppress/.test(r.reason) ? 'warn' : ''}">${esc(r.reason)}</span></td><td class="muted">${when(r.removed_at)}</td></tr>`).join('')}</tbody></table>` : emptyState('check', 'Nothing removed', 'Skipped emails show up here after an upload.');
+  } catch (e) {}
+}
+let pickedFile = null;
+function setFile(f) { pickedFile = f; $('#drop-file').textContent = f ? '📄 ' + f.name + ' (' + Math.max(1, Math.round(f.size / 1024)) + ' KB)' : ''; syncUpload(); }
+function syncUpload() { $('#upload-btn').disabled = !(pickedFile && $('#consent').checked); }
+$('#drop').onclick = () => $('#file-input').click();
+$('#drop').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#file-input').click(); } };
+$('#file-input').onchange = e => setFile(e.target.files[0] || null);
+$('#consent').onchange = syncUpload;
+['dragenter', 'dragover'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.remove('over'); }));
+$('#drop').addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) setFile(f); });
+$('#upload-btn').onclick = async () => {
+  const btn = $('#upload-btn'); busy(btn, true, 'Cleaning your list…');
+  const fd = new FormData(); fd.append('file', pickedFile); fd.append('consent', 'yes');
+  const box = $('#upload-result');
+  try {
+    const d = await api('/api/upload', { method: 'POST', body: fd }); const r = d.result;
+    box.innerHTML = `<div class="result"><b>${r.total_rows} rows read → ${r.new_inserted} added</b>${r.removed_count ? `<div>${r.removed_count} removed:</div><div class="chips">${Object.entries(r.removed_breakdown).map(([k, v]) => `<span class="pill">${v} · ${esc(k)}</span>`).join('')}</div>` : '<div>Nothing needed removing.</div>'}</div>`;
+    toast(`${r.new_inserted} contacts added`, 'ok'); setFile(null); $('#file-input').value = ''; $('#consent').checked = false; syncUpload();
+    S.c.status = 'pending'; S.c.page = 0; loadContacts(); loadRemoved(); loadOverview();
+  } catch (e) { box.innerHTML = `<div class="result err">${esc(e.message)}</div>`; toast(e.message, 'bad'); }
+  busy(btn, false); syncUpload();
+};
+
+/* ===================================================== invitation */
+const invEls = { s: $('#inv-subject'), b: $('#inv-body') };
+async function loadInvitation() {
+  if (S.inv.loaded && S.inv.dirty) return;
+  try {
+    const d = await api('/api/invitation'); invEls.s.value = d.subject; invEls.b.value = d.body;
+    S.inv.saved = { s: d.subject, b: d.body, saved: d.saved }; S.inv.loaded = true; S.inv.dirty = false;
+    renderPreview(d); renderTestStatus(d); syncInvButtons(); updateCount();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+function updateCount() { const w = (invEls.b.value.trim().match(/\S+/g) || []).length; $('#inv-count').textContent = `${w} words`; }
+function syncInvButtons() {
+  const s = S.inv.saved || {}; const dirty = invEls.s.value !== s.s || invEls.b.value !== s.b; S.inv.dirty = dirty;
+  $('#inv-save').disabled = !dirty || !invEls.s.value.trim() || !invEls.b.value.trim();
+  $('#inv-unsaved').classList.toggle('hide', !dirty); $('#inv-saved-pill').classList.toggle('hide', dirty || !s.saved);
+}
+function renderPreview(d) {
+  $('#prev-subject').textContent = d.subject_preview; $('#prev-frame').srcdoc = d.html_preview; $('#prev-text').textContent = d.text_preview;
+  const r = $('#risk'); r.className = 'risk ' + d.risk; r.textContent = d.risk + ' risk';
+  const items = d.blocks.map(x => ['fail', x]).concat(d.warnings.map(x => ['warn', x]));
+  $('#spam-list').innerHTML = items.length ? items.map(([k, x]) => `<div class="chk ${k}"><div class="ic">${ic(k === 'fail' ? 'x' : 'alert', 'sm')}</div><div><b>${k === 'fail' ? 'Must fix' : 'Heads-up'}</b><span style="color:var(--ink-2)">${esc(x)}</span></div></div>`).join('')
+    : `<div class="chk ok"><div class="ic">${ic('check', 'sm')}</div><div><b>All spam checks passed</b><span>${d.word_count} words · plain, friendly and safe to send.</span></div></div>`;
+  if (d.blocks.length) $('#spam-list').insertAdjacentHTML('beforeend', `<p class="hint" style="margin-top:8px">Emails with a “must fix” item will not be sent.</p>`);
+}
+function renderTestStatus(d) {
+  $('#test-status').innerHTML = d.tested ? `<div class="banner ok" style="margin:0">${ic('check')}<div><b>Tested</b>This exact version was sent to ${esc(d.tested_to)} ${d.tested_at ? rel(d.tested_at) : ''}.</div></div>`
+    : `<div class="banner warn" style="margin:0">${ic('alert')}<div><b>Test needed</b>Send yourself this exact version before the first real send.</div></div>`;
+}
+const runPreview = debounce(async () => {
+  try { renderPreview(await post('/api/invitation/preview', { subject: invEls.s.value, body: invEls.b.value })); } catch (e) {}
+}, 450);
+[invEls.s, invEls.b].forEach(el => el.addEventListener('input', () => { syncInvButtons(); updateCount(); runPreview(); }));
+$$('[data-ph]').forEach(b => b.onclick = () => { const t = invEls.b, a = t.selectionStart, z = t.selectionEnd; t.setRangeText(b.dataset.ph, a, z, 'end'); t.focus(); t.dispatchEvent(new Event('input')); });
+$('#prev-seg').onclick = e => { const b = e.target.closest('button'); if (!b) return; $$('#prev-seg button').forEach(x => x.classList.toggle('on', x === b)); const h = b.dataset.v === 'html'; $('#prev-frame').parentElement.classList.toggle('hide', !h); $('#prev-text').classList.toggle('hide', h); };
+$('#inv-save').onclick = async () => {
+  const btn = $('#inv-save'); busy(btn, true, 'Saving…');
+  try { const d = await post('/api/invitation', { subject: invEls.s.value, body: invEls.b.value }); S.inv.saved = { s: invEls.s.value, b: invEls.b.value, saved: true }; renderPreview(d); toast('Invitation saved', 'ok'); const o = await api('/api/invitation'); renderTestStatus(o); loadOverview(); }
+  catch (e) { toast(e.message, 'bad'); }
+  busy(btn, false); syncInvButtons();
+};
+$('#test-btn').onclick = async () => {
+  if (S.inv.dirty) { toast('Save your changes first — the test uses the saved version.', 'warn'); return; }
+  const btn = $('#test-btn'); busy(btn, true, 'Sending…');
+  try { const d = await post('/api/test_send', { to_email: $('#test-to').value }); toast(d.message, 'ok', 9000); const o = await api('/api/invitation'); renderTestStatus(o); loadOverview(); }
+  catch (e) { toast(e.message, 'bad', 8000); }
+  busy(btn, false);
+};
+
+/* ===================================================== SEND (live) */
+async function pollSend() {
+  let delay = 4000;
+  try {
+    const d = await api('/api/send_status'); S.skew = d.now - Date.now() / 1000;
+    const was = S.send; S.send = d; delay = d.running ? 900 : 4000;
+    if (S.prevRunning === true && !d.running) onRunFinished(d);
+    if (S.prevRunning === false && d.running) { loadOverview(); }
+    S.prevRunning = d.running; renderSend(was); renderGlobal();
+    if (S.page === 'dashboard' && d.running) { renderDashboard(); }
+    if (S.page === 'activity' && d.running) loadActivity();
+  } catch (e) { delay = 5000; }
+  setTimeout(pollSend, delay);
+}
+function onRunFinished(d) {
+  loadOverview(); loadFeed(); if (S.page === 'activity') loadActivity(); if (S.page === 'contacts') loadContacts(); loadUpNext();
+  const bad = d.failed + d.retry;
+  if (d.stopped && !d.sent) toast(d.stopped, 'bad', 9000);
+  else toast(`Finished: ${d.sent} sent${bad ? `, ${bad} not sent` : ''}${d.stopped ? ' — ' + d.stopped : ''}`, bad ? 'warn' : 'ok', 9000);
+}
+function renderSend(prev) {
+  const d = S.send, o = S.ov; if (!d) return;
+  const p = d.plan, pctDay = p.cap ? p.sent_today / p.cap : 0;
+  const run = d.running;
+  $('#ring').innerHTML = ring(pctDay, 132, 12) + `<div class="mid"><b>${p.sent_today}</b><span>of ${p.cap} today</span></div>`;
+  const mk = (cls, v, l, key) => `<div class="counter ${cls} ${prev && prev[key] !== undefined && prev[key] !== v ? 'bump' : ''}"><b>${fmt(v)}</b><span>${l}</span></div>`;
+  const failed = d.failed + d.retry;
+  $('#counters').innerHTML = mk('ok', d.sent, 'Sent', 'sent') + mk(failed ? 'bad' : '', failed, 'Not sent', 'failed') + mk(d.skipped ? 'warn' : '', d.skipped, 'Skipped', 'skipped') + mk('', d.remaining, 'Waiting', 'remaining');
+  const pct = d.total ? d.done / d.total : 0; $('#run-bar').style.width = Math.round(pct * 100) + '%';
+  $('#run-line').textContent = d.total ? `${d.done} of ${d.total} processed in this run` : run ? 'Running safety checks…' : 'Waiting to start';
+  // gates
+  const idx = d.phase_idx, stopped = !run && d.stopped && !d.total && d.started;
+  $('#gates').innerHTML = d.started ? d.phases.map((n, i) => { const cl = stopped && i === idx ? 'err' : i < idx || (i === idx && d.total && (!run || i < 5)) ? 'done' : i === idx && run ? 'act' : ''; return `<span class="gate ${cl}">${cl === 'done' ? ic('check', 'sm') : cl === 'err' ? ic('x', 'sm') : cl === 'act' ? ic('loader', 'sm spin') : ic('clock', 'sm')}${esc(n)}</span>`; }).join('') : '';
+  // banner
+  let bn = '';
+  if (!run && d.finished && d.started) {
+    if (d.stopped && !d.total) bn = `<div class="banner bad">${ic('x')}<div><b>Stopped before sending</b>${esc(d.stopped)}</div></div>`;
+    else if (d.stopped) bn = `<div class="banner warn">${ic('alert')}<div><b>Run ended early</b>${esc(d.stopped)}</div></div>`;
+    else bn = `<div class="banner ${failed ? 'warn' : 'ok'}">${ic(failed ? 'alert' : 'check')}<div><b>Run complete</b>${d.sent} sent${failed ? `, ${failed} not sent — see the list below for why` : ' — all accepted by Brevo'}.</div></div>`;
+  } else if (!run && p.remaining <= 0) bn = `<div class="banner warn">${ic('clock')}<div><b>Daily limit reached (${p.cap})</b>Sending resumes automatically tomorrow.</div></div>`;
+  $('#run-banner').innerHTML = bn;
+  // buttons
+  const ready = o ? o.ready.ok : false, cap0 = p.remaining <= 0, pend = o ? (o.counts.pending || 0) : 0;
+  const sb = $('#send-btn'); sb.classList.toggle('hide', run); $('#stop-btn').classList.toggle('hide', !run);
+  sb.disabled = !ready || cap0; sb.innerHTML = `${ic('play')}${cap0 ? 'Daily limit reached' : 'Send now'}`;
+  const bad = o && o.ready.items.find(i => i.status === 'fail');
+  $('#send-hint').textContent = run ? 'You can leave this page — sending continues while the app runs.' : cap0 ? '' : bad ? `Blocked: ${bad.label} — ${bad.detail}` : pend ? `Will send up to ${Math.min(p.remaining, pend)} emails now.` : '';
+  $('#pace-note').innerHTML = `Emails go out <b>one at a time</b> with a random 3–8 second pause, like a person sending them. Today’s limit is <b>${p.cap}</b>${p.warmup.enabled ? ` (warm-up day ${p.warmup.day})` : ''}.`;
+  renderReady('ready-list-2');
+  if (o) { const fails = o.ready.items.filter(i => i.status === 'fail').length, warns = o.ready.items.filter(i => i.status === 'warn').length;
+    const sm = $('#ready-sum'); sm.className = 'pill ' + (fails ? 'bad' : warns ? 'warn' : 'ok'); sm.textContent = fails ? `${fails} to fix` : warns ? `${warns} heads-up` : 'All clear';
+    const want = !!fails && !run; if (S.readyWant !== want) { S.readyWant = want; $('#ready-det').open = want; } }
+  syncQueue(d);
+  $('#queue-live').style.display = run ? '' : 'none';
+  const lg = $('#send-log'); if (d.lines.length) { const atEnd = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 30; lg.innerHTML = d.lines.map(l => `<div class="${/^SENT/.test(l) ? 's' : /^(FAILED|SKIPPED|STOPPED|ERROR)/.test(l) ? 'f' : /^RETRY/.test(l) ? 'r' : 'x'}">${esc(l)}</div>`).join(''); if (atEnd) lg.scrollTop = lg.scrollHeight; }
+}
+function tickNow() {
+  const d = S.send; const el = $('#now'); if (!d || !el) return;
+  const nowS = Date.now() / 1000 + S.skew;
+  if (d.running) {
+    const cur = d.current; el.className = 'now';
+    if (cur) el.innerHTML = `${ic('loader', 'spin')}<span>Sending to</span><span class="em">${esc(cur)}</span><span class="cd">…</span>`;
+    else if (d.next_at) { const left = Math.max(0, d.next_at - nowS); el.innerHTML = `${ic('clock')}<span>Next email in</span><span class="cd">${left.toFixed(1)}s</span>`; }
+    else el.innerHTML = `${ic('loader', 'spin')}<span>${d.total ? 'Working…' : 'Running safety checks: ' + esc(d.phase || 'starting')}</span>`;
+    $('#run-eta').textContent = d.total ? `~${dur(d.eta_seconds)} left` : '';
+  } else { el.className = 'now idle'; el.innerHTML = `${ic('pause')}<span>${d.finished ? 'Idle — last run finished ' + rel(d.finished) : 'Idle — press Send now when you’re ready'}</span>`; $('#run-eta').textContent = ''; }
+}
+setInterval(tickNow, 200);
+
+let qRendered = { key: '', states: [] };
+function qRow(x, i, cur) { const why = x.state === 'sent' ? '' : x.detail; return `<td>${pill(x.state)}</td><td>${person(x.name, x.email)}${why ? `<div class="why ${x.state}">${esc(why)}</div>` : ''}</td><td class="muted mono" style="font-size:12px">${esc(x.at || '')}</td>`; }
+function qMatch(state, f) { return f === 'all' || (f === 'sent' && state === 'sent') || (f === 'notsent' && ['failed', 'retry', 'skipped'].includes(state)) || (f === 'queued' && ['queued', 'sending'].includes(state)); }
+function syncQueue(d) {
+  const q = d.queue, body = $('#queue-body'), key = d.run_id + ':' + q.length;
+  const n = { all: q.length, sent: 0, notsent: 0, queued: 0 };
+  q.forEach(x => { if (x.state === 'sent') n.sent++; else if (['failed', 'retry', 'skipped'].includes(x.state)) n.notsent++; else n.queued++; });
+  Object.entries(n).forEach(([k, v]) => { const e = $('#qn-' + k); if (e) e.textContent = v; });
+  if (!q.length) { body.innerHTML = ''; qRendered = { key: '', states: [] }; $('#queue-empty').classList.remove('hide'); if (!$('#queue-empty').dataset.up) $('#queue-empty').innerHTML = emptyState('send', 'No send running yet', 'When you press “Send now”, every recipient appears here and updates live: waiting → sending → sent or not sent.'); return; }
+  $('#queue-empty').classList.add('hide'); $('#queue-empty').dataset.up = '';
+  if (qRendered.key !== key) { body.innerHTML = q.map((x, i) => `<tr data-i="${i}" data-s="${x.state}">${qRow(x, i)}</tr>`).join(''); qRendered = { key, states: q.map(x => x.state + '|' + x.detail) }; }
+  else q.forEach((x, i) => { const sig = x.state + '|' + x.detail; if (qRendered.states[i] !== sig) { const tr = body.children[i]; tr.dataset.s = x.state; tr.innerHTML = qRow(x, i); tr.classList.remove('flash'); void tr.offsetWidth; tr.classList.add('flash'); qRendered.states[i] = sig; } });
+  [...body.children].forEach((tr, i) => { const st = q[i].state; tr.classList.toggle('hide', !qMatch(st, S.qFilter)); tr.classList.toggle('cur', st === 'sending'); });
+  if (d.running && $('#follow').checked) { const cur = body.querySelector('tr.cur') || [...body.children].find(tr => tr.dataset.s === 'queued'); const w = $('#queue-wrap'); if (cur && S.qFilter === 'all') w.scrollTop = Math.max(0, cur.offsetTop - w.clientHeight / 2); }
+}
+$('#queue-seg').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.qFilter = b.dataset.f; $$('#queue-seg button').forEach(x => x.classList.toggle('on', x === b)); qRendered.key = ''; if (S.send) syncQueue(S.send); };
+async function loadUpNext() {
+  const d = S.send; if (d && d.queue.length) return;
+  try { const r = await api('/api/contacts?status=pending&limit=12'); const el = $('#queue-empty'); if (!r.rows.length) return; el.dataset.up = '1'; el.classList.remove('hide'); el.className = 'tbl-wrap'; el.style.textAlign = 'left';
+    el.innerHTML = `<div style="padding:14px 20px;border-bottom:1px solid var(--line);font-weight:600">Up next <span class="muted" style="font-weight:400">· first ${r.rows.length} of ${fmt(r.total)} waiting</span></div><table><tbody>${r.rows.map(x => `<tr><td style="width:130px">${pill('queued')}</td><td>${person(x.name, x.email)}</td></tr>`).join('')}</tbody></table>`; } catch (e) {}
+}
+$('#send-btn').onclick = async () => {
+  const o = S.ov, p = o.plan, n = Math.min(p.remaining, o.counts.pending || 0);
+  const ok = await confirmBox({ title: `Send ${fmt(n)} email${n === 1 ? '' : 's'} now?`, body: `Up to <b>${fmt(n)}</b> invitations will go out one by one (about ${dur(n * 6.5)}). Today’s limit is <b>${p.cap}</b>; ${p.sent_today} already sent. You can stop at any time.`, ok: 'Yes, start sending' });
+  if (!ok) return;
+  const btn = $('#send-btn'); busy(btn, true, 'Starting…');
+  try { await post('/api/send'); toast('Sending started', 'ok'); S.prevRunning = false; qRendered.key = ''; setTimeout(pollOnce, 300); }
+  catch (e) { toast(e.message, 'bad', 8000); }
+  busy(btn, false);
+};
+async function pollOnce() { try { const d = await api('/api/send_status'); S.send = d; S.prevRunning = d.running; renderSend(); renderGlobal(); } catch (e) {} }
+$('#stop-btn').onclick = async () => { const ok = await confirmBox({ title: 'Stop sending?', body: 'The email being sent right now will finish, then everything stops. Remaining contacts stay pending for next time.', ok: 'Stop sending', danger: true }); if (!ok) return; await post('/api/stop'); toast('Stopping after the current email…', 'warn'); };
+
+/* ===================================================== activity */
+async function loadActivity() {
+  const a = S.a;
+  try {
+    const d = await api(`/api/activity?kind=${a.kind}&scope=${a.scope}&q=${encodeURIComponent(a.q)}&limit=${a.limit}`);
+    const c = d.counts, all = c.sent + c.notsent;
+    $('#ak-all').textContent = fmt(all); $('#ak-all-f').textContent = a.scope === 'today' ? 'Emails attempted today' : 'All time';
+    $('#ak-sent').textContent = fmt(c.sent); $('#ak-bad').textContent = fmt(c.notsent);
+    $('#ak-bad-f').textContent = c.notsent ? `${c.failed} failed · ${c.retry} retry later · ${c.skipped} skipped` : 'Nothing failed 🎉';
+    $$('#a-kind button').forEach(b => b.classList.toggle('on', b.dataset.k === a.kind)); $$('#a-scope button').forEach(b => b.classList.toggle('on', b.dataset.s === a.scope));
+    $('#a-sub').style.display = a.kind === 'notsent' || ['failed', 'retry', 'skipped'].includes(a.kind) ? 'block' : 'none';
+    $('#a-subchips').innerHTML = [['notsent', 'All not sent', c.notsent], ['failed', 'Failed', c.failed], ['retry', 'Retry later', c.retry], ['skipped', 'Skipped', c.skipped]].map(([k, l, n]) => `<button class="chip ${a.kind === k ? 'on' : ''}" data-ak="${k}">${l}<span class="n">${n}</span></button>`).join('');
+    $('#a-table').innerHTML = d.rows.length ? feedRows(d.rows, a.first ? null : a.lastId) : emptyState(a.kind === 'notsent' ? 'check' : 'mail', a.kind === 'notsent' ? 'Nothing failed' : 'No emails here yet', a.q ? 'No match for your search.' : a.scope === 'today' ? 'Nothing has been sent today. Try “All time”.' : 'Sent and not-sent emails will appear here live.');
+    $('#a-info').textContent = d.total ? `Showing ${d.rows.length} of ${fmt(d.total)}` : '';
+    $('#a-more').classList.toggle('hide', d.rows.length >= d.total);
+    $('#a-requeue').classList.toggle('hide', !(S.ov && S.ov.counts.failed));
+    if (d.rows.length) a.lastId = Math.max(a.lastId, ...d.rows.map(r => r.id)); a.first = false;
+  } catch (e) { $('#a-table').innerHTML = emptyState('alert', 'Couldn’t load activity', e.message); }
+}
+$('#a-kind').onclick = e => { const b = e.target.closest('button'); if (b) { S.a.kind = b.dataset.k; S.a.limit = 50; loadActivity(); } };
+$('#a-scope').onclick = e => { const b = e.target.closest('button'); if (b) { S.a.scope = b.dataset.s; S.a.limit = 50; loadActivity(); } };
+document.addEventListener('click', e => { const b = e.target.closest('[data-ak]'); if (b) { S.a.kind = b.dataset.ak; loadActivity(); } const k = e.target.closest('[data-akind]'); if (k) { S.a.kind = k.dataset.akind; loadActivity(); } });
+$('#a-q').addEventListener('input', debounce(e => { S.a.q = e.target.value; loadActivity(); }));
+$('#a-more').onclick = () => { S.a.limit += 100; loadActivity(); };
+$('#a-csv').onclick = () => { location.href = `/api/activity.csv?kind=${S.a.kind}&scope=${S.a.scope}`; };
+$('#a-requeue').onclick = async () => {
+  const ok = await confirmBox({ title: 'Retry failed emails?', body: 'Failed contacts go back to “pending” and will be tried again on the next send. People who unsubscribed or bounced are never retried.', ok: 'Put them back in the queue' }); if (!ok) return;
+  try { const d = await post('/api/requeue'); toast(`${d.requeued} contact(s) re-queued`, 'ok'); loadOverview(); loadActivity(); } catch (e) { toast(e.message, 'bad'); }
+};
+setInterval(() => { if (S.page === 'activity' && !(S.send && S.send.running)) loadActivity(); }, 6000);
+
+/* ===================================================== replies */
+async function pollReplies() {
+  try {
+    const d = await api('/api/replies'); S.replies = d.replies;
+    const pillEl = $('#conn-pill'); pillEl.className = 'pill ' + (d.connected ? 'ok' : 'warn'); pillEl.textContent = d.connected ? '● Live' : 'Reconnecting…';
+    $('#reply-banner').classList.toggle('hide', d.connected);
+    renderReplies(); renderGlobal(); if (S.page === 'dashboard') renderDashboard();
+  } catch (e) { $('#conn-pill').className = 'pill warn'; $('#conn-pill').textContent = 'Reconnecting…'; }
+}
+function renderReplies() {
+  const q = S.rq.toLowerCase(); const list = S.replies.filter(r => !q || [r.from_name, r.from_email, r.subject, r.body_text].join(' ').toLowerCase().includes(q));
+  const un = S.replies.filter(r => !r.is_read).length; const up = $('#unread-pill'); up.classList.toggle('hide', !un); up.textContent = un + ' new';
+  const open = new Set($$('.reply.open').map(e => e.dataset.id));
+  const shown = list.slice(0, S.repliesShown);
+  $('#reply-list').innerHTML = shown.length ? shown.map(r => { const n = r.from_name || r.from_email || 'Unknown sender', sn = (r.body_text || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+    return `<div class="reply ${!r.is_read ? 'unread' : ''} ${open.has(String(r.id)) ? 'open' : ''} ${!S.firstReplies && !S.known.has(r.id) ? 'fresh' : ''}" data-id="${r.id}"><div class="avatar" style="background:${avColor(n)}">${esc(initials(r.from_name, r.from_email))}</div><div class="main"><div class="top"><div><span class="who">${esc(n)}</span> ${r.from_email ? `<span class="em">${esc(r.from_email)}</span>` : ''}</div><span class="when">${rel(r.received_at)}</span></div><div class="subj">${esc(r.subject || '(no subject)')}</div><div class="snip">${esc(sn)}</div><div class="full">${esc(r.body_text || '(empty message)')}</div></div></div>`; }).join('')
+    : emptyState('inbox', S.replies.length ? 'No replies match' : 'No replies yet', S.replies.length ? 'Try another search.' : 'They’ll appear here the moment someone responds.');
+  S.known = new Set(S.replies.map(r => r.id)); S.firstReplies = false;
+  $('#reply-info').textContent = list.length ? `Showing ${shown.length} of ${list.length}` : ''; $('#reply-more').classList.toggle('hide', shown.length >= list.length);
+}
+$('#reply-list').onclick = e => { const r = e.target.closest('.reply'); if (r) r.classList.toggle('open'); };
+$('#reply-more').onclick = () => { S.repliesShown += 25; renderReplies(); };
+$('#r-q').addEventListener('input', debounce(e => { S.rq = e.target.value; S.repliesShown = 25; renderReplies(); }, 200));
+
+/* ===================================================== safety */
+const DNS_L = { spf: ['SPF', 'Says which servers may send mail for your domain'], dkim: ['DKIM', 'A digital signature proving the email wasn’t altered'], dmarc: ['DMARC', 'Tells Gmail/Yahoo what to do with unverified mail'] };
+async function loadSafety() { renderSafetyStatic(); loadLive(); try { const d = await api('/api/safety'); renderDns(d.dns, d.domain); } catch (e) {} if (!S.ov) loadOverview(); }
+function renderDns(dns, domain) {
+  if (!dns) { $('#dns-list').innerHTML = `<div class="chk warn"><div class="ic">${ic('alert', 'sm')}</div><div><b>Not checked yet</b><span>Press “Check my domain” (it also runs automatically before every send).</span></div></div>`; $('#dns-when').textContent = ''; return; }
+  const map = { ok: 'ok', warn: 'warn', missing: 'fail', unknown: 'warn' };
+  $('#dns-list').innerHTML = ['spf', 'dkim', 'dmarc'].map(k => { const r = dns[k] || { status: 'unknown', detail: '' }; const m = map[r.status] || 'warn'; return `<div class="chk ${m}"><div class="ic">${ic(m === 'ok' ? 'check' : m === 'warn' ? 'alert' : 'x', 'sm')}</div><div><b>${DNS_L[k][0]} <span class="muted" style="font-weight:400">· ${DNS_L[k][1]}</span></b><span>${esc(r.detail)}</span></div></div>`; }).join('');
+  $('#dns-when').textContent = `Checked for ${dns.domain || domain} at ${(dns.checked_at || '').slice(0, 16).replace('T', ' ')} UTC.`;
+}
+function renderSafetyStatic() {
+  const o = S.ov; if (!o) return; const p = o.plan, w = p.warmup;
+  $('#cap-lim').textContent = p.limit; $('#lim-hint').textContent = p.limit;
+  $('#warm-info').innerHTML = w.enabled ? `<div class="banner info" style="margin:0 0 4px">${ic('info')}<div><b>Warm-up day ${w.day} · today’s cap ${p.cap}</b>${w.days_to_full ? `Full speed (${p.limit}/day) in about ${w.days_to_full} more sending day(s).` : 'Full speed reached.'} Skipping days slows the ramp.</div></div>` : `<div class="banner info" style="margin:0">${ic('info')}<div><b>Warm-up is off</b>Daily limit is ${p.limit}.</div></div>`;
+  const sched = [20, 30, 40, 50, 75, 100, 125, 150, 200, 250].filter(v => v <= p.limit); const cur = w.enabled ? w.day - 1 : sched.length;
+  $('#sched').innerHTML = sched.map((v, i) => `<div class="${i < cur ? 'past' : i === cur ? 'now' : ''}" style="height:${Math.max(8, v / p.limit * 100)}%"><span>${v}</span></div>`).join('');
+  const s = o.suppression;
+  $('#sup-tiles').innerHTML = [['Unsubscribed', s.unsubscribed], ['Bounced', s.bounced], ['Complained', s.complained]].map(([l, n]) => `<div class="stat-tile"><b>${fmt(n)}</b><span>${l}</span></div>`).join('');
+  $('#sync-line').textContent = o.sync.msg ? `${o.sync.msg} (${(o.sync.at || '').slice(0, 16).replace('T', ' ')})` : 'Not synced yet — it syncs automatically right before every send.';
+}
+async function loadLive() {
+  try {
+    const d = await api('/api/live'); if (d.error) throw 0; const l = d.live, sent = l.requests || 0, bounced = (l.hardBounces || 0) + (l.softBounces || 0), pc = (n) => sent ? (n / sent * 100).toFixed(1) + '%' : '—';
+    $('#live-stats').innerHTML = `<div class="grid g3"><div class="stat-tile"><b>${fmt(sent)}</b><span>Sent</span></div><div class="stat-tile"><b style="color:var(--ok)">${fmt(l.delivered)}</b><span>Delivered · ${pc(l.delivered)}</span></div><div class="stat-tile"><b style="color:${bounced ? 'var(--bad)' : 'inherit'}">${fmt(bounced)}</b><span>Bounced · ${pc(bounced)}</span></div><div class="stat-tile"><b style="color:${l.spamReports ? 'var(--bad)' : 'inherit'}">${fmt(l.spamReports)}</b><span>Spam reports</span></div><div class="stat-tile"><b>${fmt(l.opens)}</b><span>Opens</span></div><div class="stat-tile"><b>${fmt(l.blocked)}</b><span>Blocked</span></div></div>`;
+  } catch (e) { $('#live-stats').innerHTML = '<p class="hint">Delivery stats are unavailable right now (check your Brevo key).</p>'; }
+}
+$('#dns-btn').onclick = async () => { const b = $('#dns-btn'); busy(b, true, 'Checking…'); try { const d = await post('/api/dns_check'); renderDns(d, d.domain); loadOverview(); toast('Domain checked', 'ok'); } catch (e) { toast(e.message, 'bad'); } busy(b, false); };
+$('#sync-btn').onclick = async () => { const b = $('#sync-btn'); busy(b, true, 'Refreshing…'); try { const d = await post('/api/sync'); toast(d.message, d.ok ? 'ok' : 'bad', 7000); } catch (e) { toast(e.message, 'bad', 8000); } await loadOverview(); busy(b, false); };
+
+/* ===================================================== theme + boot */
+function setTheme(t) { document.documentElement.dataset.theme = t; try { localStorage.setItem('iepc-theme', t); } catch (e) {} $('#theme-btn').innerHTML = (t === 'dark' ? ic('sun') + 'Light mode' : ic('moon') + 'Dark mode'); }
+$('#theme-btn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+let t0 = 'light'; try { t0 = localStorage.getItem('iepc-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light'); } catch (e) {}
+setTheme(t0); buildNav(); route(); pollSend(); pollReplies(); loadOverview(); loadFeed();
+setInterval(loadOverview, 8000); setInterval(pollReplies, 8000); setInterval(() => { if (S.page === 'dashboard') loadFeed(); }, 3000);
+</script>
+</body>
+</html>

@@ -1,6 +1,10 @@
-﻿.env
+.env
 venv/
 __pycache__/
 *.pyc
 *.db
 .vscode/
+.pytest_cache/
+data/*.json
+data/*.xlsx
+data/send.lock

@@ -1,40 +1,21 @@
-"""Run once a day (via Task Scheduler). Sends today's batch safely."""
+"""Run once a day (Task Scheduler / cron). Sends today's batch through every safety gate.
 
-import os
+Same engine as the dashboard's "Send now" button, so caps, warm-up and unsubscribe
+checks can't be bypassed from the command line."""
+
+import sys
+
 from dotenv import load_dotenv
+
 load_dotenv()
 
-from pipeline.tracker import get_batch, mark
-from agent.invitation import build_email
-from agent.safety_check import check
-from sender.brevo_client import send_email
-from monitor.deliverability import is_safe_to_send
-
-DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", 300))
+from sender import engine  # noqa: E402
 
 
-def run():
-    safe, reason = is_safe_to_send()
-    if not safe:
-        print(f"PAUSED — {reason}")
-        return
-
-    batch = get_batch(DAILY_LIMIT)
-    print(f"Sending to {len(batch)} contacts...")
-
-    for contact in batch:
-        subject, body = build_email(contact["name"])
-
-        issues = check(subject, body)
-        if issues:
-            print(f"SKIPPED {contact['email']}: {issues}")
-            mark(contact["email"], "failed")
-            continue
-
-        success, info = send_email(contact["email"], contact["name"], subject, body)
-        mark(contact["email"], "sent" if success else "failed")
-        print(f"{'SENT' if success else 'FAILED'}: {contact['email']} ({info})")
+def run() -> int:
+    summary = engine.run_batch()
+    return 1 if summary.get("stopped") and not summary.get("sent") else 0
 
 
 if __name__ == "__main__":
-    run()
+    sys.exit(run())

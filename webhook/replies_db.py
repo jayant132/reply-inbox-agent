@@ -8,11 +8,12 @@ Everything lives in one local file: replies.db
 No external database needed.
 """
 
+import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-DB_PATH = Path(__file__).parent / "replies.db"
+DB_PATH = Path(os.environ.get("DATA_DIR") or Path(__file__).parent) / "replies.db"
 
 
 def init_db():
